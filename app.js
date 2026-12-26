@@ -27,7 +27,7 @@ async function load(code,more=false){
  const d=await api(token,more?'?offset='+data.reports.length:'')
  if(seq!==epoch)return
  if(more){data.reports.push(...d.reports);data.more=d.more}
- else{data=d;sel=0}
+ else{const prev=data?.reports[sel]?.time;data=d;sel=Math.max(0,d.reports.findIndex(r=>r.time===prev))}
  note.textContent='';draw(!more)
  }catch(e){
  if(seq!==epoch)return
@@ -43,16 +43,27 @@ const running=a=>/^(running|.*_running|treadmill_running|ultra_run)$/i.test(a.ty
 const date=a=>esc(a.time.slice(0,16).replace('T',' '))
 const tag=a=>a.ai?(a.ai.includes('無有效回覆')?'單 AI':'雙 AI'):a.msg||a.details?'數據報告':'活動紀錄'
 const block=s=>'<p class="text">'+esc(s)+'</p>'
+function coachStatus(h,progress){
+ const reasons={ready:'可用',quota:'額度保護，等待重設',login:'需重新登入',billing:'需核對扣款設定',check:'暫時無法驗證',model:'找不到訂閱模型',review:'需複核訂閱設定'}
+ const stages={waiting:'等待家用端分析',running:'正在分析',complete:'網站補分析已完成',partial:'已補一位教練，等待另一位',stopped:'補分析暫停，需檢查',retry:'暫時未取得分析，稍後重試',combined:'已合併教練分析',fallback:'送出前未取得有效回覆，保留數據分析'}
+ const age=h?Math.floor(Date.now()/1000-h.time):Infinity
+ const fresh=age>=0&&age<=1200
+ const state={paused:'暫停分析',idle:'等待新活動',running:'正在分析新活動',ready:'分析已產生',failed:'分析未完成',cooldown:'暫停重試，保留數據分析',expired:'本次等待結束'}
+ const updated=h&&Number.isFinite(age)?new Date(h.time*1000).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚未取得'
+ const info=['ChatGPT','Gemini'].map(n=>'<div class="row"><b>'+n+'</b><span class="pill">'+(fresh?reasons[h[n]]||'待確認':'狀態待更新')+'</span></div>').join('')
+ return '<section><h2>AI 教練狀態</h2>'+info+'<small>家用端 · '+(fresh?state[h.phase]||'檢查中':'未收到近期回報')+'<br>最後檢查　'+esc(updated)+'</small>'+(stages[progress]?'<p><b>本次活動</b>　'+(progress==='running'&&!fresh?'等待更新':stages[progress])+'</p>':'')+'</section>'
+}
+
 function report(a){
  if(!a)return '<section>目前沒有已封存的活動。</section>'
  let html='<div class="hero"><h3>'+date(a)+'</h3><h2>'+esc(a.title||a.type)+'</h2><span class="huge">'+km(a.meters)+'</span> km<div class="stats">'+[['時間 · 分秒',clock(a.seconds)],['配速 / km',clock(a.meters>0?a.seconds*1000/a.meters:0)],['平均心率',a.hr?Math.round(a.hr):'—']].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')+'</div></div>'
  html+='<section><h2>訓練摘要　<span class="pill">'+tag(a)+'</span></h2>'+block(a.msg||'這次活動沒有保存摘要。')+'</section>'
  if(a.details)html+='<details><summary>查看完整數據分析</summary>'+block(a.details)+'</details>'
- html+='<h2>教練觀點</h2>'
+ html+=coachStatus(data.status,a.progress)+'<h2>教練觀點</h2>'
  if(a.ai){
  const [intro,...groups]=a.ai.split(/\n\n+/)
  html+='<section>'+block(intro)+'</section>'+groups.map(g=>{const [h,...rows]=g.split('\n');return '<section><h3>'+esc(h)+'</h3>'+rows.map(r=>'<div class="ai">'+esc(r)+'</div>').join('')+'</section>'}).join('')
- }else html+='<section>這筆紀錄沒有已保存的 AI 回覆。新活動會在家用端可用且及時完成時合併分析。</section>'
+ }else html+='<section>這筆紀錄沒有已保存的 AI 回覆。有任一教練可用時，新跑步會優先合併已完成的分析。</section>'
  return html+'<button data-tab="1" class="cta">瀏覽歷史紀錄 →</button>'+install
 }
 function historyPage(){
