@@ -9,7 +9,7 @@ const button=(label,attr,active)=>'<button '+attr+' class="'+(active?'active':''
 const line=s=>'<a rel="noreferrer" href="https://line.me/R/oaMessage/'+encodeURIComponent(data.bot)+'/?'+encodeURIComponent(s)+'">在 LINE 開啟「'+s+'」 ↗</a>'
 function gate(){
  data=null;sel=tab=filter=0;nav.hidden=$('#refresh').hidden=$('#exit').hidden=true
- main.innerHTML='<div class="hero"><h3>RUN JOURNAL　/　02</h3><h1>每次跑步，都有紀錄。</h1><p>用 Gemini 教練的建議調整訓練，追蹤跑量與每雙跑鞋。</p></div><section><h2>本人登入</h2><p>在教練 LINE 私聊點「完整報告」，複製最新的 16 碼驗證碼。五分鐘內有效。</p><form><input type="password" aria-label="一次性驗證碼" autocomplete="one-time-code" placeholder="貼上驗證碼" required maxlength="32"><button class="cta">開啟我的報告 →</button></form>' + '<p class="muted">僅限私人裝置。登入維持 30 天，重新驗證會取代上一台裝置。</p></section>'+install
+ main.innerHTML='<div class="hero"><h3>RUN JOURNAL　/　02</h3><h1>每次運動，都有紀錄。</h1><p>從運動數據找出下次練習的重點，追蹤跑量與每雙跑鞋。</p></div><section><h2>本人登入</h2><p>在教練 LINE 私聊點「完整報告」，複製最新的 16 碼驗證碼。五分鐘內有效。</p><form><input type="password" aria-label="一次性驗證碼" autocomplete="one-time-code" placeholder="貼上驗證碼" required maxlength="32"><button class="cta">開啟我的報告 →</button></form>' + '<p class="muted">僅限私人裝置。登入維持 30 天，重新驗證會取代上一台裝置。</p></section>'+install
  $('form').onsubmit=e=>{e.preventDefault();const code=$('input').value.trim().toLowerCase();if(/^[a-f0-9]{16}$/.test(code))load(code);else note.textContent='請確認 16 碼驗證碼。'}
 }
 async function api(token,q=''){
@@ -41,25 +41,43 @@ const km=m=>m>0?(m/1000).toFixed(2):'—'
 const clock=s=>s>0?Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0'):'—'
 const running=a=>/^(running|.*_running|treadmill_running|ultra_run)$/i.test(a.type)
 const date=a=>esc(a.time.slice(0,16).replace('T',' '))
-const tag=a=>a.ai?(a.ai.startsWith('Gemini｜')?'Gemini 教練':'歷史教練報告'):a.msg||a.details?'數據報告':'活動紀錄'
+const lessonMarker='\n\n【Gemini 通用教案 v1】\n'
+function lessonOf(a){
+ const parts=a.details?.split(lessonMarker)
+ if(parts?.length!==2)return null
+ const lines=parts[1].split('\n')
+ return lines.length===2&&lines.every(l=>l.trim()&&l.length<=300)?lines:null
+}
+const tag=a=>a.ai?(a.ai.startsWith('Gemini｜')?'Gemini 教練':'歷史教練報告'):lessonOf(a)?'數據＋教案':a.msg||a.details?'數據報告':'活動紀錄'
 const block=s=>'<p class="text">'+esc(s)+'</p>'
 function coachStatus(h,progress){
  const reasons={ready:'可用',quota:'額度保護，等待重設',login:'需重新登入',billing:'需核對扣款設定',check:'暫時無法驗證',model:'找不到訂閱模型',review:'需複核訂閱設定'}
- const stages={waiting:'等待家用端分析',running:'正在分析',complete:'網站補分析已完成',partial:'已保存部分分析',stopped:'補分析暫停，需檢查',retry:'暫時未取得分析，稍後重試',combined:'已合併教練分析',fallback:'送出前未取得有效回覆，保留數據分析'}
+ const stages={waiting:'等待家用端分析',running:'正在分析',complete:'網站補分析已完成',partial:'已保存部分分析',stopped:'補分析暫停，需檢查',retry:'暫時未取得分析，稍後重試',combined:'已合併教練分析',fallback:'家用分析未及合併，已保留雲端報告'}
  const age=h?Math.floor(Date.now()/1000-h.time):Infinity
  const fresh=age>=0&&age<=1200
  const state={paused:'暫停分析',idle:'等待新活動',running:'正在分析新活動',ready:'分析已產生',failed:'分析未完成',cooldown:'暫停重試，保留數據分析',expired:'本次等待結束'}
  const updated=h&&Number.isFinite(age)?new Date(h.time*1000).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚未取得'
  const info=['Gemini'].map(n=>'<div class="row"><b>'+n+'</b><span class="pill">'+(fresh?reasons[h[n]]||'待確認':'狀態待更新')+'</span></div>').join('')
- return '<section><h2>Gemini 教練狀態</h2>'+info+'<small>家用端 · '+(fresh?state[h.phase]||'檢查中':'未收到近期回報')+'<br>最後檢查　'+esc(updated)+'</small>'+(stages[progress]?'<p><b>本次活動</b>　'+(progress==='running'&&!fresh?'等待更新':stages[progress])+'</p>':'')+'</section>'
+ return '<section><h2>家用 Gemini 狀態</h2>'+info+'<small>家用端 · '+(fresh?state[h.phase]||'檢查中':'未收到近期回報')+'<br>最後檢查　'+esc(updated)+'</small>'+(stages[progress]?'<p><b>本次活動</b>　'+(progress==='running'&&!fresh?'等待更新':stages[progress])+'</p>':'')+'</section>'
 }
 
 function report(a){
  if(!a)return '<section>目前沒有已封存的活動。</section>'
- let html='<div class="hero"><h3>'+date(a)+'</h3><h2>'+esc(a.title||a.type)+'</h2><span class="huge">'+km(a.meters)+'</span> km<div class="stats">'+[['時間 · 分秒',clock(a.seconds)],['配速 / km',clock(a.meters>0?a.seconds*1000/a.meters:0)],['平均心率',a.hr?Math.round(a.hr):'—']].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')+'</div></div>'
+ const byDistance=a.meters>0
+ const mainValue=byDistance?km(a.meters):clock(a.seconds)
+ const stats=byDistance?[['時間 · 分秒',clock(a.seconds)],['配速 / km',clock(a.seconds*1000/a.meters)]]:[]
+ stats.push(['平均心率',a.hr?Math.round(a.hr):'—'])
+ let html='<div class="hero"><h3>'+date(a)+'</h3><h2>'+esc(a.title||a.type)+'</h2><span class="huge">'+mainValue+'</span> '+(byDistance?'km':'分秒')+'<div class="stats">'+stats.map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')+'</div></div>'
+ const lesson=lessonOf(a)
+ if(lesson){
+  const [evidence,idea]=lesson
+  html+='<section><h2>這次可以怎麼練</h2><h3>數據判讀</h3>'+block(evidence)+'<div class="ai"><h3>Gemini 通用教案</h3>'+block(idea)+'</div><small>依本次紀錄自動選用預先編寫的教案。配對不需上傳資料給 Gemini。</small></section>'
+ }
  html+='<section><h2>訓練摘要　<span class="pill">'+tag(a)+'</span></h2>'+block(a.msg?.split('\n\n🏃 Gemini 教練\n')[0]||'這次活動沒有保存摘要。')+'</section>'
- if(a.details)html+='<details><summary>查看完整數據分析</summary>'+block(a.details)+'</details>'
- html+=coachStatus(data.status,a.progress)+'<h2>'+(a.ai?tag(a):'Gemini 教練')+'</h2>'
+ if(a.details)html+='<details><summary>查看完整數據分析</summary>'+block(lesson?a.details.split(lessonMarker)[0]:a.details)+'</details>'
+ const home=coachStatus(data.status,a.progress)
+ html+=lesson?'<details><summary>查看家用分析狀態</summary>'+home+'</details>':home
+ if(a.ai)html+='<h2>'+tag(a)+'</h2>'
  if(a.ai?.startsWith('Gemini｜')){
  const [topic,...parts]=a.ai.split('\n')
  html+='<section><h3>本次重點 · '+esc(topic.slice(7))+'</h3>'+parts.map(row=>{
@@ -69,11 +87,11 @@ function report(a){
  }else if(a.ai){
  const [intro,...groups]=a.ai.split(/\n\n+/)
  html+='<section>'+block(intro)+'</section>'+groups.map(g=>{const [h,...rows]=g.split('\n');return '<section><h3>'+esc(h)+'</h3>'+rows.map(r=>'<div class="ai">'+esc(r)+'</div>').join('')+'</section>'}).join('')
- }else html+='<section>這筆活動尚無 Gemini 報告。家用端離線或額度不足時，仍可查看數據分析。</section>'
+ }else if(!lesson)html+='<section>這筆活動尚無 Gemini 報告。家用端離線或額度不足時，仍可查看數據分析。</section>'
  return html+'<button data-tab="1" class="cta">瀏覽歷史紀錄 →</button>'+install
 }
 function historyPage(){
- return '<h1>歷史報告</h1><div class="tabs">'+['全部','有 AI','跑步'].map((l,i)=>button(l,'data-filter="'+i+'"',filter===i)).join('')+'</div>'+ (data.reports.map((a,i)=>filter===1&&!a.ai||filter===2&&!running(a)?'':'<button class="row" data-id="'+i+'"><span><small>'+date(a)+' · '+tag(a)+'</small>'+esc(a.title||a.type)+'</span><b>'+km(a.meters)+' km ›</b></button>').join('')||'<section>目前載入的活動沒有符合的報告。</section>')+(data.more?'<button class="cta" id="more">載入更早的活動</button>':'')
+ return '<h1>歷史報告</h1><div class="tabs">'+['全部','有教練建議','跑步'].map((l,i)=>button(l,'data-filter="'+i+'"',filter===i)).join('')+'</div>'+ (data.reports.map((a,i)=>filter===1&&!a.ai&&!lessonOf(a)||filter===2&&!running(a)?'':'<button class="row" data-id="'+i+'"><span><small>'+date(a)+' · '+tag(a)+'</small>'+esc(a.title||a.type)+'</span><b>'+(a.meters>0?km(a.meters)+' km':clock(a.seconds))+' ›</b></button>').join('')||'<section>目前載入的活動沒有符合的報告。</section>')+(data.more?'<button class="cta" id="more">載入更早的活動</button>':'')
 }
 function trends(){
  const list=[...new Map([...data.runs,...data.reports].filter(running).map(a=>[a.time,a])).values()].sort((a,b)=>b.time.localeCompare(a.time))
