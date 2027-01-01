@@ -93,7 +93,7 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <body><main>
 <header>
 <div class="identity"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#103b35" rx="13"/><path d="M6 23h8l5-14 4 22 5-13h6" stroke="#c9fc7b" fill="none" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>私人教練 2.0</div>
-<time datetime="2027-01-01">進度快照　2027.01.01</time>
+<time datetime="2027-01-02">進度快照　2027.01.02</time>
 </header>
 <section class="hero">
 <svg class="track" viewBox="0 0 440 330" fill="none" aria-hidden="true">
@@ -108,13 +108,13 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <rect x="103" y="102" width="231" height="82" rx="41"/>
 </g><path d="M149 57h117a86 86 0 0 1 86 86" stroke="#c9fc7b" stroke-width="3" stroke-linecap="round"/><circle cx="352" cy="143" r="7" fill="#c9fc7b"/><circle cx="352" cy="143" r="13" stroke="#c9fc7b" opacity=".5"/>
 </svg>
-<div class="mono">Spotify　/　家用版 <span class="tag">開發中</span></div>
-<h1>讓不同跑法有自己的選曲</h1>
-<p>可以在間歇跑保留一首歌，也可以在恢復跑暫停推薦同一首歌。每週換歌建議會參考歌單聽感，優先避開近兩週已儲存的候選曲。</p>
+<div class="mono">Spotify　/　跨裝置 <span class="tag">待實測</span></div>
+<h1>掃碼帶走歌單，按節拍選曲</h1>
+<p>家用版可顯示歌單 QR Code，手機用 8 位聽感碼傳回評分。每種訓練可分別設定 BPM 範圍及兩倍拍，預設不限節拍。</p>
 <div class="metrics">
 <div><b>6 / 6</b><span>跑法已配對</span></div>
 <div><b>5</b><span>張換歌預覽</span></div>
-<div><b>278</b><span>項離線測試通過</span></div>
+<div><b>283</b><span>項離線測試通過</span></div>
 </div></section>
 <div class="bar"><h2>開發清單</h2>
 <div class="tabs" role="group" aria-label="依狀態篩選">
@@ -128,8 +128,8 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="count"><span id="results" role="status">共 8 項，依優先級排列</span><span>每格代表一項功能　·　展開查看驗收細節</span></div>
 <details data-state="test">
-<summary><span class="mono">P0</span><span class="desc"><b>手機與電腦的歌單捷徑</b><span>一次匯入全部跑法，可只補空位。聽感需手動傳回。</span></span><span class="state">待實測</span></summary>
-<p>已驗證整組連結往返、取消、原設定保留與寫入失敗還原。待確認 iPhone 主畫面版重新開啟後仍保留捷徑。尚無背景雙向同步。</p></details>
+<summary><span class="mono">P0</span><span class="desc"><b>手機與電腦的歌單捷徑</b><span>手機掃碼匯入跑法，家用版輸入 8 位聽感碼預覽差異。</span></span><span class="state">待實測</span></summary>
+<p>已驗證整組連結、聽感碼核對與錯誤輸入保護。待確認 iPhone 主畫面版重新開啟後仍保留捷徑。尚無背景雙向同步。</p></details>
 <details data-state="test">
 <summary><span class="mono">P0</span><span class="desc"><b>簡化 Spotify 操作</b><span>開啟設定連結即可預覽，日常從「今天」直接開歌單。</span></span><span class="state">待實測</span></summary>
 <p>一般瀏覽器可直接開設定連結。若 iPhone 主畫面版使用獨立儲存空間，首次需在 App 內貼一次整組連結。待測從主畫面返回 Spotify 的流程。</p></details>
@@ -147,18 +147,18 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <p>已用模擬資料驗證活動時間、視角、運動類型與帳戶隔離。待用兩次實際跑步的同視角影片驗證。手機網站不會同步影片。</p></details>
 <details data-state="work">
 <summary><span class="mono">P3</span><span class="desc"><b>個人化音樂偏好</b><span>原歌單與推薦曲均可評分，單一跑法的偏好優先。</span></span><span class="state">開發中</span></summary>
-<p>暫時聽膩會停推 14 天。手機聽感需手動傳回家用版。目前只依主動回饋與已儲存的提案調整，沒有讀取播放歷史。</p></details>
+<p>暫時聽膩會停推 14 天。手機聽感可用 8 位數傳回。可選原曲 BPM 或接受兩倍拍。目前只依主動回饋與已儲存的提案調整，沒有讀取播放歷史。</p></details>
 <details data-state="paused">
 <summary><span class="mono">P2</span><span class="desc"><b>跑鞋智慧管理</b><span>保留里程統計、手動選鞋與裝備紀錄。</span></span><span class="state">已暫停</span></summary>
 <p>暫停自動配鞋、輪替建議及換鞋提醒。</p></details>
 </section>
 <div class="lower">
-<section class="card"><h2>家用版　·　音樂驗收</h2><ol><li>進入 Spotify，在「今天聽什麼」選擇訓練模式。</li><li>展開「調整單曲推薦」，選一首原歌單或推薦歌曲，設定單一跑法或所有跑法的偏好。</li><li>回到「六種跑法與本週提案」檢查結果。儲存提案不會變更 Spotify。</li></ol><details style="margin-top:16px"><summary>家用跑姿驗收</summary><ol><li>以相同視角、固定機位及原速分析兩次同類跑步，分別儲存觀察。</li><li>從運動日誌選對日期，將觀察關聯到對應的活動。</li><li>開啟較新的活動，展開歷次影片比較，核對前次、本次和差值。Garmin 全程步頻另列。</li></ol></details><details style="margin-top:16px"><summary>iPhone 歌單驗收</summary>
-<ol><li>在主畫面開啟私人教練，前往「我的 → Spotify → 匯入或更換歌單」，貼入整組連結。</li>
+<section class="card"><h2>家用版　·　音樂驗收</h2><ol><li>進入 Spotify，在「今天聽什麼」選擇訓練模式。</li><li>可先在「節拍設定」選取範圍，決定是否接受兩倍拍，再以「調整單曲推薦」設定偏好。</li><li>回到「六種跑法與本週提案」檢查結果。儲存提案不會變更 Spotify。</li></ol><details style="margin-top:16px"><summary>家用跑姿驗收</summary><ol><li>以相同視角、固定機位及原速分析兩次同類跑步，分別儲存觀察。</li><li>從運動日誌選對日期，將觀察關聯到對應的活動。</li><li>開啟較新的活動，展開歷次影片比較，核對前次、本次和差值。Garmin 全程步頻另列。</li></ol></details><details style="margin-top:16px"><summary>iPhone 歌單驗收</summary>
+<ol><li>用相機掃描家用版 QR Code。若使用主畫面版，按「複製到主畫面版」，到「我的 → Spotify → 匯入或更換歌單」貼上。</li>
 <li>按「儲存捷徑」，預覽後確認。若要套用新配對，選「更新跑法，保留手機聽感」。只補空位會保留原本的配對。重開後應看到 <b>6 / 6</b>。</li>
-<li>到「今天」切換跑法，確認 Spotify 開啟相符的歌單。再測試「換一張」與聽感排序。</li></ol></details></section>
+<li>到「今天」切換跑法，確認 Spotify 開啟相符的歌單。評分後到「我的 → Spotify → 傳回聽感」，將數字輸入家用版，核對差異後再確認。</li></ol></details></section>
 <section class="card"><h2>驗證與發布</h2>
-<div class="release"><b>196 / 196<small>Python</small></b><b>82 / 82<small>JavaScript</small></b></div>
+<div class="release"><b>199 / 199<small>Python</small></b><b>84 / 84<small>JavaScript</small></b></div>
 <p><b>手機網站</b>　已改為六種訓練模式。測試涵蓋新功能與既有功能，未包含本人 iPhone 實測。</p>
 <p><b>家用版</b>　程式與資料保留在家用電腦。沿用現有歌單，未改動 Spotify 收藏、曲目或正式 LINE 推播。</p>
 </section></div>

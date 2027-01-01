@@ -249,10 +249,34 @@ function exportMix(){
   const mood=Number(safeGet('pocket-mood-'+url))
   rows.push([i,url.slice(playlistRoot.length),musicName(url,i),[-1,1,2].includes(mood)?mood:0])
  }
+ return encodeMix(rows)
+}
+function encodeMix(rows){
  if(!rows.length)return ''
  const bytes=new TextEncoder().encode(JSON.stringify(rows))
  const link=mixPrefix+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
  return decodeMix(link)?link:''
+}
+function moodCode(rows){
+ let value=0,keys=''
+ for(const [i,pid,,m] of [...rows].sort((a,b)=>a[0]-b[0])){
+  if(!i||!m)continue
+  value|=(m&3)<<(2*(i-1))
+  keys+=String(i)+pid
+ }
+ if(!value)return ''
+ const digits=String(value).padStart(4,'0')
+ let check=0
+ for(const c of digits+keys)check=(check*131+c.charCodeAt(0))%9973
+ return digits+' '+String(check).padStart(4,'0')
+}
+function moodPanel(){
+ const rows=decodeMix(exportMix())?.rows.filter(r=>r[0]&&r[3])||[]
+ const code=moodCode(rows)
+ if(!code)return '<p>到「今天」選一種跑法，展開「這張聽起來如何？」評分後再回來。</p>'
+ return '<p>在家用版 Spotify 的「手機掃碼匯入 · 傳回聽感」輸入下方數字。</p><strong class="moodCode">'+code+'</strong>'+
+ rows.map(([i,,,m])=>'<div class="between"><span>'+workouts[i-1]+'</span><b>'+moodName(m)+'</b></div>').join('')+
+ '<p>只傳已評分的歌單。聽感改變後請用新碼。</p>'
 }
 function previewSet(rows){
  if(rows.some(r=>r[0]))rows=rows.filter(r=>r[0])
@@ -267,6 +291,7 @@ function previewSet(rows){
  '<button class="cta" id="acceptMusic">'+apply+'</button>'+
  (rated&&changed.length?'<button class="quiet" id="keepMood">更新跑法，保留手機聽感</button>':'')+
  (empty&&(changed.length||rated)?'<button id="fillMusic" class="quiet">只補空位，保留原設定</button>':'')+
+ '<button class="quiet" id="copyForApp">複製到主畫面版</button><p id="appCopyHint" role="status"></p><textarea readonly hidden id="appCopy" aria-label="複製整組設定"></textarea>'+
  '<button class="quiet" id="cancelMusic">取消</button><p role="status">'+esc(musicMessage)+'</p></section>'
 }
 function saveMix(item,onlyEmpty,keepMood=false){
@@ -391,7 +416,7 @@ function todayPage(){
  '<button class="row" data-studio="home">家用健康總覽與日誌 <b>›</b></button>'
 }
 function musicPanel(){
- return '<div id="fixedList"></div><section><h2>訓練歌單設定</h2><label>訓練模式<select id="workout"><option hidden disabled>選擇跑法</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ return '<div id="fixedList"></div><section><details><summary>傳回聽感</summary><div id="moodPanel"></div></details></section><section><h2>訓練歌單設定</h2><label>訓練模式<select id="workout"><option hidden disabled>選擇跑法</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
  '<div id="playlistOut"></div><p role="status" id="musicStatus"></p>'+
  '<details id="musicEdit"><summary>匯入或更換歌單</summary><p>可一次貼上整組設定。單張歌單請先選用途，再貼上 Spotify 網址。</p>'+
  '<label>設定連結、歌單或電台<input type="url" id="playlist" placeholder="貼上連結" autocomplete="off" maxlength="3100"></label>'+
@@ -413,6 +438,7 @@ function bindMusic(){
  function show(){
   msg.textContent=''
   $('#fixedList').innerHTML=listPanel()
+  $('#moodPanel').innerHTML=moodPanel()
   const url=musicUrl(safeGet(id()))
   $('#musicEdit').open=!url
   field.value=url
@@ -481,6 +507,14 @@ function draw(top=true){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
+ if(b.id==='copyForApp'&&pendingMusic?.rows){
+  const link=encodeMix(pendingMusic.rows)
+  const box=$('#appCopy'),hint=$('#appCopyHint')
+  const fallback=()=>{box.hidden=false;box.value=link;box.select();hint.textContent='長按複製，再貼到主畫面版「我的 → Spotify → 匯入或更換歌單」。'}
+  if(!navigator.clipboard?.writeText){fallback();return}
+  navigator.clipboard.writeText(link).then(()=>{hint.textContent='已複製。回主畫面版「我的 → Spotify → 匯入或更換歌單」貼上。'},fallback)
+  return
+ }
  const accepting=['acceptMusic','fillMusic','keepMood'].includes(b.id)
  if(accepting||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
   if(accepting&&pendingMusic){
