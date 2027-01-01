@@ -183,10 +183,12 @@ function bindVideo(){
 }
 const workouts=['輕鬆跑','長距離','節奏跑','間歇跑','恢復跑']
 function musicPanel(){
- return '<section><h2>跑步音樂</h2><label>選擇訓練類型<select id="workout">'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
- '<div id="playlistOut"></div><label>Spotify 歌單或電台連結<input type="url" id="playlist" placeholder="https://open.spotify.com/playlist/…" autocomplete="off" maxlength="512"></label>'+
- '<div class="tabs"><button id="saveMusic" class="active">存到這台裝置</button><button id="forgetMusic">解除連結</button></div><p role="status" id="musicStatus"></p>'+
- '<small>這裡只儲存本瀏覽器的連結，不會修改 Spotify 歌曲。家用曲庫、每週輪替與歌曲偏好請在家用電腦開啟。</small></section>'
+ return '<section><h2>我的 Spotify 歌單</h2><label>想聽哪一張？<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ '<div id="playlistOut"></div><p role="status" id="musicStatus"></p>'+
+ '<details id="musicEdit"><summary>已有歌單？加入捷徑</summary><p>到 Spotify 開啟你的歌單，按「⋯」→「分享」→「複製連結」，再貼到這裡。</p>'+
+ '<label>歌單或電台連結<input type="url" id="playlist" placeholder="https://open.spotify.com/playlist/…" autocomplete="off" maxlength="512"></label>'+
+ '<div class="tabs"><button id="saveMusic" class="active">儲存捷徑</button><button id="forgetMusic">移除捷徑</button></div></details>'+
+ '<small>捷徑只存於這個瀏覽器。移除捷徑會保留 Spotify 裡的歌曲和歌單。家用電腦的私人歌單不會上傳到這個網站。</small></section>'
 }
 function musicUrl(s){
  const found=/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|station\/(?:track|artist|album))\/[a-zA-Z0-9]{22})\/?(?:\?[^\s]*)?$/i.exec(String(s||'').trim())
@@ -194,20 +196,25 @@ function musicUrl(s){
 }
 function bindMusic(){
  const mode=$('#workout'),field=$('#playlist'),out=$('#playlistOut'),msg=$('#musicStatus')
- const id=()=>'pocket-music-v1-'+mode.selectedIndex
+ const id=()=>mode.selectedIndex===0?'pocket-music-main-v1':'pocket-music-v1-'+(mode.selectedIndex-1)
  function show(){
   msg.textContent=''
+  $('#musicEdit').open=false
   let url=''
   try{url=musicUrl(localStorage.getItem(id()))}catch{msg.textContent='此瀏覽器無法讀取連結。'}
   field.value=url
-  const target=url||'https://open.spotify.com/search/'+encodeURIComponent(workouts[mode.selectedIndex]+' 音樂')
-  out.innerHTML='<a class="cta" target="_blank" rel="noreferrer" href="'+esc(target)+'">'+(url?'開啟歌單':'在 Spotify 找歌單')+' ↗</a>'
+  $('#forgetMusic').hidden=!url
+  const kind=workouts[mode.selectedIndex-1]||'跑步'
+  out.innerHTML=url?'<a class="cta" target="_blank" rel="noreferrer" href="'+esc(url)+'">在 Spotify 開啟我的歌單 ↗</a>':
+   '<p class="muted">這個瀏覽器還沒存這張歌單。</p><h3>想讓教練幫你選歌？</h3>'+
+   '<p>在 ChatGPT 連接 Spotify，回到教練對話說</p><p class="ai">幫我在 Spotify 建立一張'+kind+'私人歌單，選 12 首，依播放順序排好。</p>'+
+   '<p>建立後可直接在 Spotify 的音樂庫收聽。想從這裡開啟，再加入捷徑。</p>'
  }
  mode.onchange=show
  $('#saveMusic').onclick=()=>{
   const url=musicUrl(field.value)
   if(!url){msg.textContent='請貼上 Spotify 一般歌單完整網址，不要使用協作者邀請。';return}
-  try{localStorage.setItem(id(),url);show();msg.textContent='已儲存於這台裝置。'}catch{msg.textContent='本機儲存失敗。'}
+  try{localStorage.setItem(id(),url);show();msg.textContent='已儲存，點上方按鈕就能開啟歌單。'}catch{msg.textContent='本機儲存失敗。'}
  }
  $('#forgetMusic').onclick=()=>{try{localStorage.removeItem(id());show();msg.textContent='已解除連結。'}catch{msg.textContent='無法變更本機儲存。'}}
  show()
