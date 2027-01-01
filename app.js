@@ -3,18 +3,24 @@ const $=s=>document.querySelector(s), main=$('article'), nav=$('nav'),note=$('#n
 const endpoint='https://ofozpgxuovxothtgqcfu.supabase.co/functions/v1/line-shoe-menu/mobile'
 const key='coach-pocket-v1', esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const install='<details><summary>加入手機主畫面</summary><p class="text">從 LINE 請先改用外部瀏覽器開啟。\niPhone 在 Safari 點分享 → 加入主畫面。\nAndroid 在 Chrome 點選單 → 加入主畫面或安裝。\n從主畫面開啟後再登入，避免切換瀏覽器需要重新驗證。</p></details>'
-const labels=['報告','歷史','趨勢','跑鞋'],icons=['M3 12h4l3-8 4 16 3-8h4','M4 4h16v17H4z M4 9h16M8 2v4m8-4v4M8 14h8','M3 20h18M5 16v-4m7 4V8m7 8V3','M3 8l4 2 4-5 5 7 5 2v4H3zM3 15h17M13 9l-2 2']
-let data,tab=0,sel=0,period=28,filter=0,epoch=0
-labels.push('訓練室')
+const icons=['M3 12h4l3-8 4 16 3-8h4','M4 4h16v17H4z M4 9h16M8 2v4m8-4v4M8 14h8','M3 20h18M5 16v-4m7 4V8m7 8V3','M3 8l4 2 4-5 5 7 5 2v4H3zM3 15h17M13 9l-2 2']
+let data,tab=5,sel=0,period=28,filter=0,epoch=0
 icons.push('M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 18h7 M17.5 14.5v7')
+icons.push('M3 11L12 3L21 11V21H15V14H9V21H3Z')
+const navOrder=[5,0,1,3,4],navText=['分析','歷史','趨勢','裝備','我的','今天']
 let studioTab='health', videoURL=''
 const button=(label,attr,active)=>'<button '+attr+' class="'+(active?'active':'')+'">'+label+'</button>'
 const line=s=>'<a rel="noreferrer" href="https://line.me/R/oaMessage/'+encodeURIComponent(data.bot)+'/?'+encodeURIComponent(s)+'">在 LINE 開啟「'+s+'」 ↗</a>'
 function gate(){
+ if(data){musicMessage='';pendingMusic=null}
  clearStudio()
- data=null;sel=tab=filter=0;nav.hidden=$('#refresh').hidden=$('#exit').hidden=true
+ data=null;sel=filter=0;tab=5;chosenMode='';alternate=0;nav.hidden=$('#refresh').hidden=$('#exit').hidden=true
  main.innerHTML='<div class="hero"><h3>RUN JOURNAL　/　02</h3><h1>每次運動，都有紀錄。</h1><p>從運動數據找出下次練習的重點，追蹤跑量與每雙跑鞋。</p></div><section><h2>本人登入</h2><p>在教練 LINE 私聊點「完整報告」，複製最新的 16 碼驗證碼。五分鐘內有效。</p><form><input type="password" aria-label="一次性驗證碼" autocomplete="one-time-code" placeholder="貼上驗證碼" required maxlength="32"><button class="cta">開啟我的報告 →</button></form>' + '<p class="muted">僅限私人裝置。登入維持 30 天，重新驗證會取代上一台裝置。</p></section>'+install
  main.innerHTML+='<section><h2>家用訓練室</h2><p>在家用電腦上直接查看健康、跑姿和音樂，不必取代手機的 LINE 登入。</p><button class="cta" id="openHome">連接家用電腦</button></section>'
+ if(pendingMusic||musicMessage){
+  main.innerHTML=previewMusic()+'<button class="row" id="cancelMusicGate">返回登入頁</button>'
+  return
+ }
  $('form').onsubmit=e=>{e.preventDefault();const code=$('input').value.trim().toLowerCase();if(/^[a-f0-9]{16}$/.test(code))load(code);else note.textContent='請確認 16 碼驗證碼。'}
 }
 async function api(token,q=''){
@@ -93,7 +99,7 @@ function report(a){
  const [intro,...groups]=a.ai.split(/\n\n+/)
  html+='<section>'+block(intro)+'</section>'+groups.map(g=>{const [h,...rows]=g.split('\n');return '<section><h3>'+esc(h)+'</h3>'+rows.map(r=>'<div class="ai">'+esc(r)+'</div>').join('')+'</section>'}).join('')
  }else if(!lesson)html+='<section>這筆活動尚無 Gemini 報告。家用端離線或額度不足時，仍可查看數據分析。</section>'
- if(running(a))html+='<section><h2>這次跑步</h2><div class="tabs"><button data-studio="form">對照影片步頻</button><button data-studio="music">跑步歌單</button></div></section>'
+ if(running(a))html+='<section><h2>這次跑步</h2><div class="tabs"><button data-studio="form">加入跑姿影片</button><button data-studio="music">跑步歌單</button></div></section>'
  return html+'<button data-tab="1" class="cta">瀏覽歷史紀錄 →</button>'+install
 }
 function historyPage(){
@@ -107,9 +113,14 @@ function trends(){
  const max=Math.max(1,...weeks.map(w=>w.m)),step=320/weeks.length
  return '<h1>訓練趨勢</h1><div class="tabs">'+[28,56,84].map(n=>button(n+' 天','data-period="'+n+'"',period===n)).join('')+'</div><div class="hero"><h3>截至 '+esc(list[0].time.slice(0,10))+' · 已記錄跑量</h3><span class="huge">'+km(weeks.reduce((s,w)=>s+w.m,0))+'</span> km<p>'+weeks.reduce((s,w)=>s+w.n,0)+' 次跑步</p></div><section><h2>每七天跑量</h2><svg class="chart" viewBox="0 0 320 148" aria-label="由左至右每七天公里數">'+weeks.map((w,i)=>{const h=100*w.m/max,x=(i+.5)*step;return '<rect x="'+(x-step*.31)+'" y="'+(120-h)+'" rx="5" width="'+step*.62+'" height="'+h+'" fill="'+(i===weeks.length-1?'#82c849':'#206e60')+'"/><text x="'+x+'" y="'+(113-h)+'" font-size="10" text-anchor="middle">'+(w.m?Math.round(w.m/1000):'–')+'</text>'}).join('')+'</svg><p class="muted">以最近一次跑步為終點。僅計有距離的跑步，空白區間可能缺少紀錄。</p>'+weeks.reverse().map(w=>'<div class="row">'+w.day+' 起 · '+w.n+' 筆 <b>'+km(w.m)+' km</b></div>').join('')+'</section>'
 }
+function shoePrefs(){
+ const shoes=data.shoes||[]
+ if(!shoes.length)return ''
+ return '<details><summary>各類跑步的常用鞋</summary><p>選好後會顯示在今天首頁，僅保存在這台裝置。</p>'+workouts.map((w,i)=>'<label>'+w+'<select id="shoe'+i+'"><option value="">未指定</option>'+shoes.map(s=>'<option '+(s===safeGet('pocket-shoe-'+i)?'selected ':'')+'value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select></label>').join('')+'<small id="shoeNote" role="status"></small></details>'
+}
 function gear(){
  const state={open:'待選鞋',selected:'待確認',queued:'已確認',working:'寫回中',done:'已完成',review:'請核對'}
- return '<h1>跑鞋管理</h1><section><h2>活動選鞋</h2><p>到 LINE 送出預填文字，核對活動和鞋款。按「確認寫回」後才會更新 Garmin。</p>'+line('活動選鞋')+line('寫回進度')+'</section><h2>最近選鞋進度</h2>'+(data.activity.map(a=>'<section><small>'+esc(a.stamp)+'</small><h3>'+esc(state[a.state]||'待核對')+'</h3>'+esc(a.old||'未指定')+(a.shoe?' → '+esc(a.shoe):'')+'</section>').join('')||'尚無資料')+'<section><h2>最近同步的跑鞋 · '+data.shoes.length+'</h2>'+data.shoes.map(s=>'<p>◈　'+esc(s)+'</p>').join('')+line('我的跑鞋')+'</section>'
+ return '<h1>跑鞋管理</h1>'+shoePrefs()+'<section><h2>活動選鞋</h2><p>到 LINE 送出預填文字，核對活動和鞋款。按「確認寫回」後才會更新 Garmin。</p>'+line('活動選鞋')+line('寫回進度')+'</section><h2>最近選鞋進度</h2>'+(data.activity.map(a=>'<section><small>'+esc(a.stamp)+'</small><h3>'+esc(state[a.state]||'待核對')+'</h3>'+esc(a.old||'未指定')+(a.shoe?' → '+esc(a.shoe):'')+'</section>').join('')||'尚無資料')+'<section><h2>最近同步的跑鞋 · '+data.shoes.length+'</h2>'+data.shoes.map(s=>'<p>◈　'+esc(s)+'</p>').join('')+line('我的跑鞋')+'</section>'
 }
 function stopVideo(){
  if(videoURL) URL.revokeObjectURL(videoURL)
@@ -181,48 +192,166 @@ function bindVideo(){
  }
  undo.onclick=()=>{points.pop();update()}
 }
-const workouts=['輕鬆跑','長距離','節奏跑','間歇跑','恢復跑']
+const workouts=['輕鬆跑','長距離','節奏跑','間歇跑','恢復跑','比賽']
+const MAIN_MUSIC='pocket-music-main-v1'
+const musicKey=i=>i===0?MAIN_MUSIC:'pocket-music-v1-'+(i-1)
+const safeGet=k=>{try{return localStorage.getItem(k)||''}catch{return ''}}
+function taipeiDay(){
+ const pieces=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',year:'numeric'}).formatToParts(new Date())
+ return ['year','month','day'].map(k=>pieces.find(x=>x.type===k).value).join('-')
+}
+function todayPlan(rows,day){
+ const last=rows.filter(a=>running(a)&&a.time&&a.time.slice(0,10)<=day)
+  .sort((a,b)=>b.time.localeCompare(a.time))[0]
+ if(!last)return null
+ const age=(Date.parse(day)-Date.parse(last.time.slice(0,10)))/86400000
+ if(!(age>=1&&age<=14))return null
+ const line=String(last.details||'').split(lessonMarker)[0].split('\n').find(l=>l.startsWith('📅 '))||
+  String(last.msg||'').split('\n').find(l=>l.startsWith('📅 '))
+ const m=/^📅 (\d\d\/\d\d) 原排 ([^。\n]{1,65})。/.exec(line||'')
+ if(!m||m[1]!==day.slice(5).replace('-','/'))return null
+ const rest=/保留休息|休息日|\brest\b/i.test(line)
+ const rules=[/基礎|慢跑|輕鬆|有氧|\b(easy|base|zone 2)\b/i,/長距離|長跑|long run|\blsd\b/i,/節奏|乳酸閾值|tempo|threshold/i,/間歇|衝刺|interval|sprint|vo2 ?max/i,/恢復跑|recovery run/i]
+ rules.push(/比賽|賽事日|\brace day\b/i)
+ const hits=workouts.filter((w,i)=>rules[i].test(m[2]))
+ return {name:m[2],rest,mode:!rest&&hits.length===1&&!/騎|自行車|游泳|重訓|單車|cycling|swim|bike|strength/i.test(m[2])?hits[0]:'',source:last.time.slice(5,10).replace('-','/')}
+}
+function importInfo(hash){
+ const m=/^#music=([a-zA-Z0-9]{22})(?:&name=([^&]{1,420}))?$/.exec(hash)
+ if(!m)return null
+ try{
+  const name=decodeURIComponent(m[2]||'我的主歌單').trim()
+  if(!name||name.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name))return null
+  return {url:'https://open.spotify.com/playlist/'+m[1],name}
+ }catch{return null}
+}
+let activeMusicMode='',pendingMusic=null, musicMessage='', selectedDay='', chosenMode='', alternate=0
+function readImport(){
+ if(!window.location?.hash.startsWith('#music='))return
+ pendingMusic=importInfo(window.location.hash)
+ window.history.replaceState(null,'',window.location.pathname+window.location.search)
+ musicMessage=pendingMusic?'':'歌單連結格式有誤，沒有儲存。'
+ tab=5
+}
+function previewMusic(){
+ if(!pendingMusic)return musicMessage?'<p class="ai" role="status">'+esc(musicMessage)+'</p>'+(!data&&musicMessage.startsWith('已儲存')?'<a class="cta" href="'+esc(musicUrl(safeGet(MAIN_MUSIC)))+'" rel="noreferrer">開啟 Spotify ↗</a>':''):''
+ const existing=musicUrl(safeGet(MAIN_MUSIC))
+ const conflict=existing&&existing!==pendingMusic.url
+ return '<section class="incoming"><small>手機歌單捷徑</small><h2>'+esc(pendingMusic.name)+'</h2>'+
+ '<p>只在目前的瀏覽器儲存捷徑。若平常從 iPhone 主畫面開啟教練，請在該視窗使用「匯入歌單」。</p>'+
+ '<a href="'+esc(pendingMusic.url)+'" target="_blank" rel="noreferrer">先在 Spotify 查看 ↗</a>'+
+ '<button class="cta" id="acceptMusic">'+(conflict?'取代原本的主歌單捷徑':'設為我的主歌單')+'</button>'+
+ '<button class="quiet" id="cancelMusic">取消</button><p role="status">'+esc(musicMessage)+'</p></section>'
+}
+function musicName(url,i){
+ if(i===0&&url===musicUrl(safeGet(MAIN_MUSIC)))return safeGet('pocket-main-title').slice(0,45)||'我的主歌單'
+ return workouts[i-1]+'歌單'
+}
+function saveMain(item){
+ if(!item||musicUrl(item.url)!==item.url||!item.url.startsWith('https://open.spotify.com/playlist/'))return false
+ try{
+  localStorage.removeItem('pocket-main-title')
+  localStorage.setItem(MAIN_MUSIC,item.url)
+  localStorage.setItem('pocket-main-title',item.name)
+  return true
+ }catch{return false}
+}
+function musicChoices(mode){
+ const seen=new Set(),list=[]
+ const first=workouts.indexOf(mode)+1
+ for(const i of [first,0,...workouts.map((_,j)=>j+1)]){
+  const url=musicUrl(safeGet(musicKey(i)))
+  if(!url||seen.has(url))continue
+  seen.add(url)
+  list.push({url,i,title:musicName(url,i),score:Number(safeGet('pocket-mood-'+url))||0})
+ }
+ return list.sort((a,b)=>(a.score===-1)-(b.score===-1)||Number(b.i===first)-Number(a.i===first)||Number(b.score===1)-Number(a.score===1))
+}
+function musicCard(mode){
+ const list=musicChoices(mode),current=list[alternate%list.length]
+ if(!current)return '<section class="listen"><small>SPOTIFY</small><h2>把歌單帶到手機</h2><p>複製教練給你的設定連結或 Spotify 歌單連結，第一次匯入後就能在這裡播放。</p><button class="cta" data-studio="music">匯入歌單</button></section>'
+ const {url,title,score}=current
+ const rating=(v,label)=>'<button data-mood="'+v+'" aria-pressed="'+(score===v)+'">'+label+'</button>'
+ return '<section class="listen"><div class="between"><small>SPOTIFY　／　'+(current.i?workouts[current.i-1]:'我的主歌單')+'</small><button class="quiet" data-studio="music">管理</button></div>'+
+ '<h2>'+esc(title)+'</h2><div class="playrow"><a class="cta" href="'+esc(url)+'" rel="noreferrer" target="_blank">▶　開啟 Spotify</a>'+
+ (list.length>1?'<button id="nextMusic">換一張</button>':'')+'</div>'+
+ '<details><summary>這張聽起來如何？</summary><div class="tabs">'+rating(1,'很帶勁')+rating(2,'普通')+rating(-1,'聽膩了')+'</div><small>只影響此裝置的排序，再按一次取消。聽膩的歌單排到最後。</small></details></section>'
+}
+function todayPage(){
+ const day=taipeiDay(),plan=todayPlan(data.reports,day)
+ if(day!==selectedDay){selectedDay=day;chosenMode='';alternate=0}
+ const mode=chosenMode||plan?.mode||'';activeMusicMode=mode
+ const latest=data.reports[0],today=latest?.time?.slice(0,10)===day
+ const head=chosenMode|| (plan?.rest?'休息日':plan?.name)||'今天想怎麼跑？'
+ const note=chosenMode?'今天手動選擇，沒有變更 Garmin。':plan?plan.source+' 報告中的原排課表，請以手錶最新安排為準。':'沒有可確認的今日課表，可自行選擇。'
+ const modes=[...workouts,'休息日']
+ const hero='<div class="hero agenda"><h3>'+day.replaceAll('-',' / ')+'　·　今天</h3><h1>'+esc(head)+'</h1><p>'+note+'</p>'+
+ '<div class="modes">'+modes.map((w,i)=>'<button data-mode="'+i+'" aria-pressed="'+(w===(chosenMode||(plan?.rest?'休息日':mode)))+'">'+w+'</button>').join('')+'</div>'+
+ (chosenMode?'<button class="quiet" id="restorePlan">取消手動選擇</button>':'')+'</div>'
+ const last=latest?'<section><div class="between"><small>'+(today?'今天的活動':'上次活動')+'　·　'+date(latest)+'</small><button class="quiet" data-tab="1">歷史 ›</button></div>'+
+ '<button class="row latest" data-id="0"><span>'+esc(latest.title||latest.type||'運動')+'</span><b>'+(latest.meters>0?km(latest.meters)+' km':clock(latest.seconds))+' ›</b></button>'+
+ (running(latest)?'<div class="tabs"><button data-runform="0">加入跑姿影片</button><button data-tab="2">跑量趨勢</button></div>':'')+'</section>':'<section>尚無活動紀錄。手錶同步後按右上角「更新」。</section>'
+ const shoe=mode&&workouts.includes(mode)?safeGet('pocket-shoe-'+workouts.indexOf(mode)):''
+ const equipment='<button class="row" data-tab="3"><span>'+(shoe&&data.shoes?.includes(shoe)?'我的常用鞋 · '+esc(shoe):'跑鞋與裝備')+'</span><b>›</b></button>'
+ const rest=chosenMode?chosenMode==='休息日':plan?.rest
+ return previewMusic()+hero+(rest?'<section><h2>今天留給恢復</h2><button class="row" data-studio="music">瀏覽我的歌單 ›</button></section>':musicCard(mode))+last+equipment+
+ '<button class="row" data-studio="home">家用健康總覽與日誌 <b>›</b></button>'
+}
 function musicPanel(){
- return '<section><h2>我的 Spotify 歌單</h2><label>想聽哪一張？<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ return '<section><h2>我的 Spotify 歌單</h2><label>歌單用途<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
  '<div id="playlistOut"></div><p role="status" id="musicStatus"></p>'+
- '<details id="musicEdit"><summary>已有歌單？加入捷徑</summary><p>到 Spotify 開啟你的歌單，按「⋯」→「分享」→「複製連結」，再貼到這裡。</p>'+
- '<label>歌單或電台連結<input type="url" id="playlist" placeholder="https://open.spotify.com/playlist/…" autocomplete="off" maxlength="512"></label>'+
+ '<details id="musicEdit"><summary>匯入或更換歌單</summary><p>在這個視窗貼上教練的設定連結，或 Spotify 的一般分享網址。</p>'+
+ '<label>設定連結、歌單或電台<input type="url" id="playlist" placeholder="貼上連結" autocomplete="off" maxlength="640"></label>'+
  '<div class="tabs"><button id="saveMusic" class="active">儲存捷徑</button><button id="forgetMusic">移除捷徑</button></div></details>'+
- '<small>捷徑只存於這個瀏覽器。移除捷徑會保留 Spotify 裡的歌曲和歌單。家用電腦的私人歌單不會上傳到這個網站。</small></section>'
+ '<button data-tab="5" class="cta">回到今天</button><small>設定一次後，同一張歌單換歌不用再匯入。捷徑只存在這個瀏覽器，不會更改 Spotify 音樂庫。</small></section>'
 }
 function musicUrl(s){
  const found=/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|station\/(?:track|artist|album))\/[a-zA-Z0-9]{22})\/?(?:\?[^\s]*)?$/i.exec(String(s||'').trim())
  return found&&!/[?&]pt=/i.test(s)?'https://open.spotify.com/'+found[1]:''
 }
+function incomingUrl(s){
+ const prefix='https://dqeitaly-cell.github.io/coach-pocket/'
+ return s.trim().startsWith(prefix+'#music=')?importInfo(s.trim().slice(prefix.length)):null
+}
 function bindMusic(){
  const mode=$('#workout'),field=$('#playlist'),out=$('#playlistOut'),msg=$('#musicStatus')
- const id=()=>mode.selectedIndex===0?'pocket-music-main-v1':'pocket-music-v1-'+(mode.selectedIndex-1)
+ mode.selectedIndex=0
+ const id=()=>musicKey(mode.selectedIndex)
  function show(){
   msg.textContent=''
-  $('#musicEdit').open=false
-  let url=''
-  try{url=musicUrl(localStorage.getItem(id()))}catch{msg.textContent='此瀏覽器無法讀取連結。'}
+  const url=musicUrl(safeGet(id()))
+  $('#musicEdit').open=!url
   field.value=url
   $('#forgetMusic').hidden=!url
   const kind=workouts[mode.selectedIndex-1]||'跑步'
-  out.innerHTML=url?'<a class="cta" target="_blank" rel="noreferrer" href="'+esc(url)+'">在 Spotify 開啟我的歌單 ↗</a>':
-   '<p class="muted">這個瀏覽器還沒存這張歌單。</p><h3>想讓教練幫你選歌？</h3>'+
-   '<p>在 ChatGPT 連接 Spotify，回到教練對話說</p><p class="ai">幫我在 Spotify 建立一張'+kind+'私人歌單，選 12 首，依播放順序排好。</p>'+
-   '<p>建立後可直接在 Spotify 的音樂庫收聽。想從這裡開啟，再加入捷徑。</p>'
+  out.innerHTML=url?'<h3>'+esc(musicName(url,mode.selectedIndex))+'</h3><a class="cta" target="_blank" rel="noreferrer" href="'+esc(url)+'">在 Spotify 開啟我的歌單 ↗</a>':
+   '<p class="muted">還沒有'+kind+'私人歌單捷徑。已有歌單就從下方匯入，新歌單可在教練對話中建立。</p>'
  }
  mode.onchange=show
  $('#saveMusic').onclick=()=>{
-  const url=musicUrl(field.value)
-  if(!url){msg.textContent='請貼上 Spotify 一般歌單完整網址，不要使用協作者邀請。';return}
-  try{localStorage.setItem(id(),url);show();msg.textContent='已儲存，點上方按鈕就能開啟歌單。'}catch{msg.textContent='本機儲存失敗。'}
+  const item=incomingUrl(field.value)
+  const url=item?.url||musicUrl(field.value)
+  if(!url){msg.textContent='請貼上完整設定連結或 Spotify 一般歌單連結，請勿使用協作者邀請。';return}
+  try{
+   if(mode.selectedIndex===0&&item){if(!saveMain(item))throw Error()}
+   else{
+    if(!mode.selectedIndex&&url!==safeGet(MAIN_MUSIC))localStorage.removeItem('pocket-main-title')
+    localStorage.setItem(id(),url)
+   }
+   alternate=0;show();msg.textContent='已儲存，回到今天即可開啟。'
+  }catch{msg.textContent='本機儲存失敗。'}
  }
- $('#forgetMusic').onclick=()=>{try{localStorage.removeItem(id());show();msg.textContent='已解除連結。'}catch{msg.textContent='無法變更本機儲存。'}}
+ $('#forgetMusic').onclick=()=>{try{
+  localStorage.removeItem(id())
+  if(!mode.selectedIndex)localStorage.removeItem('pocket-main-title')
+  alternate=0;show();msg.textContent='已移除本機捷徑。'
+ }catch{msg.textContent='無法變更本機儲存。'}}
  show()
 }
 function studio(){
  const tabs=[['health','健康'],['form','跑姿'],['music','Spotify'],['home','家用']]
  const body={health:healthPanel,form:formPanel,music:musicPanel,home:()=>''}
- return '<h1>訓練室</h1><div class="tabs">'+tabs.map(([k,l])=>button(l,'data-studio="'+k+'"',studioTab===k)).join('')+'</div>'+
+ return '<h1>我的訓練室</h1><div class="tabs">'+tabs.map(([k,l])=>button(l,'data-studio="'+k+'"',studioTab===k)).join('')+'</div>'+
  body[studioTab]()+'<section class="homeCard"><h2>家用完整功能</h2><p>在家用電腦執行 first-start.cmd 後，可在此頁使用健康總覽、影片跑姿研究室和個人曲庫。手機不會連到家中的資料庫。</p>'+
  '<button id="openHome" class="cta">'+($('#localStudio')?.innerHTML?'回到家用功能':'連接家用電腦')+'</button></section>'
 }
@@ -230,8 +359,13 @@ function draw(top=true){
  stopVideo()
  nav.hidden=$('#exit').hidden=false
  $('#refresh').hidden=tab===4&&studioTab==='form'
- nav.innerHTML=labels.map((l,i)=>button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'+l,'data-tab="'+i+'"',i===tab)).join('')
- main.innerHTML=[()=>report(data.reports[sel]),historyPage,trends,gear,studio][tab]()
+ nav.innerHTML=navOrder.map(i=>button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'+navText[i],'data-tab="'+i+'"',i===(tab===2?0:tab))).join('')
+ const analysis='<div class="tabs">'+button('運動報告','data-tab="0"',tab===0)+button('跑量趨勢','data-tab="2"',tab===2)+'</div>'
+ main.innerHTML=(tab===0||tab===2?analysis:'')+[()=>report(data.reports[sel]),historyPage,trends,gear,studio,todayPage][tab]()
+ if(tab===3&&data.shoes?.length)workouts.forEach((w,i)=>{
+  const select=$('#shoe'+i)
+  select.onchange=()=>{try{localStorage.setItem('pocket-shoe-'+i,select.value);$('#shoeNote').textContent='已更新常用鞋。'}catch{$('#shoeNote').textContent='無法儲存常用鞋。'}}
+ })
  const pane=$('#localStudio')
  if(pane)pane.hidden=tab!==4||studioTab!=='home'||!pane.innerHTML
  if(tab===4&&studioTab==='form')bindVideo()
@@ -240,6 +374,15 @@ function draw(top=true){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
+ if(b.id==='acceptMusic'||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
+  if(b.id==='acceptMusic'&&pendingMusic){
+   if(!saveMain(pendingMusic)){musicMessage='無法儲存，請確認瀏覽器允許本機儲存。'}
+   else{pendingMusic=null;alternate=0;musicMessage='已儲存到這個瀏覽器。'+(data?'':'若主畫面 App 是另一個視窗，請在該視窗另外匯入一次。')}
+  }else{pendingMusic=null;musicMessage=''}
+  if(data){tab=5;draw()}else gate()
+  return
+ }
+ if(data&&!pendingMusic)musicMessage=''
  if(b.id==='openHome'){
   if(data){studioTab='home';tab=4;draw(false)}
   else main.innerHTML='<h1>家用訓練室</h1><p class="muted">健康、運動日誌、跑姿與音樂由這台電腦提供。關閉後回到報告登入頁。</p>'
@@ -248,7 +391,22 @@ document.addEventListener('click',e=>{
  if(b.id==='disconnect'){clearStudio();if(data)draw();else gate();return}
  if(!data)return
  const d=b.dataset
- if('tab'in d)tab=+d.tab
+ if('mode'in d){chosenMode=[...workouts,'休息日'][+d.mode];alternate=0}
+ else if(b.id==='restorePlan'){chosenMode='';alternate=0}
+ else if(b.id==='nextMusic'){alternate++;draw(false);return}
+ else if('mood'in d){
+  const list=musicChoices(activeMusicMode),item=list[alternate%list.length]
+  if(!item)return
+  try{
+   const k='pocket-mood-'+item.url
+   if(item.score===+d.mood)localStorage.removeItem(k)
+   else localStorage.setItem(k,d.mood)
+   alternate=0;draw(false);note.textContent=item.score===+d.mood?'已取消回饋。':'已記住你對「'+item.title+'」的回饋。'
+  }catch{note.textContent='無法儲存回饋。'}
+  return
+ }
+ else if('runform'in d){sel=+d.runform;tab=4;studioTab='form'}
+ else if('tab'in d)tab=+d.tab
  else if('studio'in d){tab=4;studioTab=d.studio}
  else if('id'in d){sel=+d.id;tab=0}
  else if('period'in d)period=+d.period
@@ -260,4 +418,6 @@ document.addEventListener('click',e=>{
 window.addEventListener('pageshow',e=>{if(e.persisted)load()})
 window.addEventListener('storage',e=>{if(e.key===key){gate();load()}})
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
-if(self===top)load()
+window.addEventListener('hashchange',()=>{if(window.location?.hash.startsWith('#music=')){readImport();if(data)draw();else gate()}})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&data&&tab===5&&selectedDay!==taipeiDay())draw()})
+if(self===top){readImport();load()}
