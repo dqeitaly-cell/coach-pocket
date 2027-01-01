@@ -256,19 +256,20 @@ function exportMix(){
 }
 function previewSet(rows){
  if(rows.some(r=>r[0]))rows=rows.filter(r=>r[0])
- const conflicts=rows.filter(([i,pid,name,mood])=>{
-  const old=safeGet(musicKey(i)),rating=safeGet('pocket-mood-'+playlistRoot+pid)
-  return (old&&(old!==playlistRoot+pid||(safeGet(slotTitle(i))&&safeGet(slotTitle(i))!==name)))||
-   (rating&&mood&&Number(rating)!==mood)
- })
+ const changed=rows.filter(([i,pid])=>safeGet(musicKey(i))&&safeGet(musicKey(i))!==playlistRoot+pid)
+ const rated=rows.some(([,pid,,mood])=>mood&&Number(safeGet('pocket-mood-'+playlistRoot+pid))!==mood)
+ const empty=rows.filter(([i])=>!safeGet(musicKey(i))).length
+ const apply=changed.length?(rated?'更新捷徑並帶入聽感':'更新跑法，保留手機聽感'):rated?'儲存捷徑與聽感':'一次儲存全部捷徑'
  return '<section class="incoming"><small>SPOTIFY　／　設定預覽</small><h2>帶入 '+rows.filter(r=>r[0]).length+' 種跑法'+(rows.some(r=>!r[0])?'與主歌單':'')+'</h2>'+
  rows.map(([i,pid,name,mood])=>'<a class="mixRow" href="'+playlistRoot+pid+'" rel="noreferrer" target="_blank"><span>'+esc(workouts[i-1]||'主歌單')+'</span><b>'+esc(i?workouts[i-1]+'歌單':name)+'</b><small>'+(moodName(mood)||'↗')+'</small></a>').join('')+
  '<p class="muted">只儲存在這個瀏覽器。匯入會帶入已評分的聽感，原有 Spotify 曲目和收藏不變。</p>'+
- (conflicts.length?'<p>有 '+conflicts.length+' 筆設定不同，可選擇只補空位。</p><button id="fillMusic" class="cta">只補空位，保留原設定</button>':'')+
- '<button class="cta" id="acceptMusic">'+(conflicts.length?'取代以上捷徑與聽感':'一次儲存全部捷徑')+'</button>'+
+ (changed.length?'<p>將更換 '+changed.map(([i])=>workouts[i-1]||'舊捷徑').join('、')+' 的歌單。</p>':'')+
+ '<button class="cta" id="acceptMusic">'+apply+'</button>'+
+ (rated&&changed.length?'<button class="quiet" id="keepMood">更新跑法，保留手機聽感</button>':'')+
+ (empty&&(changed.length||rated)?'<button id="fillMusic" class="quiet">只補空位，保留原設定</button>':'')+
  '<button class="quiet" id="cancelMusic">取消</button><p role="status">'+esc(musicMessage)+'</p></section>'
 }
-function saveMix(item,onlyEmpty){
+function saveMix(item,onlyEmpty,keepMood=false){
  const prior=new Map()
  try{
   const writes=new Map()
@@ -277,8 +278,8 @@ function saveMix(item,onlyEmpty){
    if(onlyEmpty&&localStorage.getItem(musicKey(i)))continue
    const url=playlistRoot+pid
    writes.set(musicKey(i),url)
-   writes.set(slotTitle(i),name)
-   if(mood&&(!onlyEmpty||!localStorage.getItem('pocket-mood-'+url)))writes.set('pocket-mood-'+url,String(mood))
+   writes.set(slotTitle(i),i?workouts[i-1]+'歌單':name)
+   if(!keepMood&&mood&&(!onlyEmpty||!localStorage.getItem('pocket-mood-'+url)))writes.set('pocket-mood-'+url,String(mood))
   }
   for(const [key,value] of writes){
    prior.set(key,localStorage.getItem(key))
@@ -480,9 +481,10 @@ function draw(top=true){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
- if(b.id==='acceptMusic'||b.id==='fillMusic'||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
-  if((b.id==='acceptMusic'||b.id==='fillMusic')&&pendingMusic){
-   const success=pendingMusic.rows?saveMix(pendingMusic,b.id==='fillMusic'):saveMain(pendingMusic)
+ const accepting=['acceptMusic','fillMusic','keepMood'].includes(b.id)
+ if(accepting||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
+  if(accepting&&pendingMusic){
+   const success=pendingMusic.rows?saveMix(pendingMusic,b.id==='fillMusic',b.id==='keepMood'):saveMain(pendingMusic)
    if(!success){musicMessage='無法儲存，請確認瀏覽器允許本機儲存。'}
    else{pendingMusic=null;alternate=0;musicMessage='已儲存到這個瀏覽器。'+(data?'':'若主畫面 App 是另一個視窗，請在該視窗另外匯入一次。')}
   }else{pendingMusic=null;musicMessage=''}
