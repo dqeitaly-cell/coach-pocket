@@ -1,1 +1,22 @@
 *{box-sizing:border-box}body{margin:auto;max-width:700px;background:#f1f5ef;color:#133c37;font:16px/1.65 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) 17px calc(108px + env(safe-area-inset-bottom))}header,nav,.row,.stats,.tabs{display:flex;align-items:center;gap:9px}header{height:78px}header img{border-radius:13px}strong{margin-right:auto;font-size:19px}small,.muted{color:#54736b;font-size:13px}button,a,input{font:inherit;color:inherit;border:0;border-radius:14px;background:white;min-height:44px;padding:10px 13px;cursor:pointer;text-decoration:none;font-weight:650}button:active,a:active{opacity:.65}header button{font-size:14px;padding:7px 10px}input{width:100%;border:1px solid #a8c7bd;letter-spacing:2px;cursor:text}section,.hero,details,.row{background:white;padding:19px;border-radius:21px;margin:12px 0;box-shadow:0 4px 20px #0f3a3306}h1,h2,h3,p{margin:0 0 10px}h1{font-size:27px;letter-spacing:-.7px}h2{font-size:19px}h3{font-size:16px}p:last-child{margin-bottom:0}.hero{background:#103e39;color:white;overflow:hidden;position:relative;padding:23px}.hero:before{content:"";position:absolute;width:240px;height:240px;border-radius:50%;top:-100px;right:-128px;border:2px solid #ffffff28;box-shadow:0 0 0 13px #103e39,0 0 0 15px #ffffff24,0 0 0 28px #103e39,0 0 0 30px #ffffff20,0 0 0 43px #103e39,0 0 0 45px #ffffff16}.hero>*{position:relative}.hero small,.hero h3{color:#c0ee9c}.huge{font:bold 58px/1.35 system-ui;letter-spacing:-2px}.stats{justify-content:space-between;margin-top:12px;border-top:1px solid #ffffff40;padding-top:15px;flex-wrap:wrap}.stats b{display:block;font-size:20px}.cta{display:block;text-align:center;background:#c2f584;color:#103e39;width:100%;margin-top:13px}.row{width:100%;text-align:left;justify-content:space-between;padding:15px}.row b{white-space:nowrap}.row span{min-width:0}.row small{display:block}.tabs>*{flex:1;font-size:14px;padding:10px 5px}.active{background:#103e39;color:white}nav{position:fixed;background:white;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,700px);padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-radius:23px 23px 0 0;box-shadow:0 -8px 28px #123f3510}nav button{flex:1;font-size:13px;padding:7px 0}nav svg{display:block;width:22px;margin:0 auto 2px}summary{cursor:pointer;font-weight:700}.text{white-space:pre-line;overflow-wrap:anywhere;line-height:1.85}summary+.text{margin-top:14px}.pill{font-size:13px;padding:5px 10px;background:#e9f5e3;color:#21583f;border-radius:9px;display:inline-block}.ai{padding:14px;background:#ecf7ee;border-radius:14px;margin-top:9px}.ai:last-child{background:#eef2fc}.chart{display:block;width:100%;margin-top:14px}#notice:not(:empty){background:#fff2d9;padding:12px;border-radius:12px}a{display:block;margin-top:10px;text-align:center;background:#e7f6e7}[hidden]{display:none!important}article{overflow-wrap:anywhere}html{scroll-padding-bottom:110px}
+
+/* Training room */
+#localStudio{scroll-margin-top:8px;padding-bottom:24px}
+#localStudio iframe{display:block;width:100%;height:78vh;height:78dvh;min-height:510px;background:#fff;border:0;border-radius:16px}
+.localBar,.studioStats{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.localBar{margin:0 0 10px;padding-left:10px}
+.studioStats{padding:16px 0}
+.studioStats>div{flex:1;padding:12px;background:#eff5ea;border-radius:16px;font-size:14px}
+.studioStats b{font-size:24px;color:#135b4d}
+.homeCard{background:#103e39;color:white}
+.homeCard .cta{color:#103e39}
+article select,#playlist,#film{display:block;width:100%;max-width:100%;min-height:48px;background:#f9fbf8;border:1px solid #c6d6ce;color:#153f38;letter-spacing:normal;font:inherit;border-radius:12px;margin:6px 0 15px;padding:10px}
+#playlistOut{margin-bottom:18px}
+#clip{display:block;width:100%;max-height:54vh;background:#172924;border-radius:14px;margin-bottom:12px}
+#cadence,#musicStatus{margin-top:12px;color:#206250;font-weight:600}
+#mark,#saveMusic{background:#12544a;color:#fff}
+button:disabled{opacity:.48;cursor:default}
+nav{z-index:2}
+nav button{min-width:0;white-space:nowrap}
+@media(min-width:900px){body:has(#localStudio:not([hidden])){max-width:1190px}body:has(#localStudio:not([hidden])) header,body:has(#localStudio:not([hidden])) article{max-width:670px;margin-inline:auto}}
+@media(max-width:380px){nav{gap:3px}.tabs{gap:3px}.tabs button{font-size:13px}}

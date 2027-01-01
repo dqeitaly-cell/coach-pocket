@@ -5,11 +5,16 @@ const key='coach-pocket-v1', esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.c
 const install='<details><summary>加入手機主畫面</summary><p class="text">從 LINE 請先改用外部瀏覽器開啟。\niPhone 在 Safari 點分享 → 加入主畫面。\nAndroid 在 Chrome 點選單 → 加入主畫面或安裝。\n從主畫面開啟後再登入，避免切換瀏覽器需要重新驗證。</p></details>'
 const labels=['報告','歷史','趨勢','跑鞋'],icons=['M3 12h4l3-8 4 16 3-8h4','M4 4h16v17H4z M4 9h16M8 2v4m8-4v4M8 14h8','M3 20h18M5 16v-4m7 4V8m7 8V3','M3 8l4 2 4-5 5 7 5 2v4H3zM3 15h17M13 9l-2 2']
 let data,tab=0,sel=0,period=28,filter=0,epoch=0
+labels.push('訓練室')
+icons.push('M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 18h7 M17.5 14.5v7')
+let studioTab='health', videoURL=''
 const button=(label,attr,active)=>'<button '+attr+' class="'+(active?'active':'')+'">'+label+'</button>'
 const line=s=>'<a rel="noreferrer" href="https://line.me/R/oaMessage/'+encodeURIComponent(data.bot)+'/?'+encodeURIComponent(s)+'">在 LINE 開啟「'+s+'」 ↗</a>'
 function gate(){
+ clearStudio()
  data=null;sel=tab=filter=0;nav.hidden=$('#refresh').hidden=$('#exit').hidden=true
  main.innerHTML='<div class="hero"><h3>RUN JOURNAL　/　02</h3><h1>每次運動，都有紀錄。</h1><p>從運動數據找出下次練習的重點，追蹤跑量與每雙跑鞋。</p></div><section><h2>本人登入</h2><p>在教練 LINE 私聊點「完整報告」，複製最新的 16 碼驗證碼。五分鐘內有效。</p><form><input type="password" aria-label="一次性驗證碼" autocomplete="one-time-code" placeholder="貼上驗證碼" required maxlength="32"><button class="cta">開啟我的報告 →</button></form>' + '<p class="muted">僅限私人裝置。登入維持 30 天，重新驗證會取代上一台裝置。</p></section>'+install
+ main.innerHTML+='<section><h2>家用訓練室</h2><p>在家用電腦上直接查看健康、跑姿和音樂，不必取代手機的 LINE 登入。</p><button class="cta" id="openHome">連接家用電腦</button></section>'
  $('form').onsubmit=e=>{e.preventDefault();const code=$('input').value.trim().toLowerCase();if(/^[a-f0-9]{16}$/.test(code))load(code);else note.textContent='請確認 16 碼驗證碼。'}
 }
 async function api(token,q=''){
@@ -88,6 +93,7 @@ function report(a){
  const [intro,...groups]=a.ai.split(/\n\n+/)
  html+='<section>'+block(intro)+'</section>'+groups.map(g=>{const [h,...rows]=g.split('\n');return '<section><h3>'+esc(h)+'</h3>'+rows.map(r=>'<div class="ai">'+esc(r)+'</div>').join('')+'</section>'}).join('')
  }else if(!lesson)html+='<section>這筆活動尚無 Gemini 報告。家用端離線或額度不足時，仍可查看數據分析。</section>'
+ if(running(a))html+='<section><h2>這次跑步</h2><div class="tabs"><button data-studio="form">對照影片步頻</button><button data-studio="music">跑步歌單</button></div></section>'
  return html+'<button data-tab="1" class="cta">瀏覽歷史紀錄 →</button>'+install
 }
 function historyPage(){
@@ -105,16 +111,138 @@ function gear(){
  const state={open:'待選鞋',selected:'待確認',queued:'已確認',working:'寫回中',done:'已完成',review:'請核對'}
  return '<h1>跑鞋管理</h1><section><h2>活動選鞋</h2><p>到 LINE 送出預填文字，核對活動和鞋款。按「確認寫回」後才會更新 Garmin。</p>'+line('活動選鞋')+line('寫回進度')+'</section><h2>最近選鞋進度</h2>'+(data.activity.map(a=>'<section><small>'+esc(a.stamp)+'</small><h3>'+esc(state[a.state]||'待核對')+'</h3>'+esc(a.old||'未指定')+(a.shoe?' → '+esc(a.shoe):'')+'</section>').join('')||'尚無資料')+'<section><h2>最近同步的跑鞋 · '+data.shoes.length+'</h2>'+data.shoes.map(s=>'<p>◈　'+esc(s)+'</p>').join('')+line('我的跑鞋')+'</section>'
 }
+function stopVideo(){
+ if(videoURL) URL.revokeObjectURL(videoURL)
+ videoURL=''
+}
+function clearStudio(){
+ stopVideo()
+ studioTab='health'
+ const pane=$('#localStudio')
+ if(pane){pane.hidden=true;pane.innerHTML=''}
+}
+function homeFrame(){
+ const pane=$('#localStudio')
+ if(!pane)return
+ if(!pane.innerHTML)pane.innerHTML='<div class="localBar"><b>本機連線</b><button id="disconnect">關閉</button></div>'+
+ '<iframe title="家用健康、跑姿與音樂" src="http://127.0.0.1:8501/?embed=true&amp;pocket=studio" referrerpolicy="no-referrer" allow="local-network-access; loopback-network" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"></iframe>'+
+ '<details><summary>沒有顯示配對畫面？</summary><p>請在家用 Windows 電腦啟動 first-start.cmd，確認瀏覽器允許此網站連線本機，再關閉此區重試。若瀏覽器限制內嵌，可直接使用本機日誌。</p><a href="http://127.0.0.1:8501/" target="_blank" rel="noreferrer">開啟本機日誌 ↗</a></details>'
+ pane.hidden=false
+}
+function healthPanel(){
+ const rows=data.reports.filter(a=>a.time).slice().sort((a,b)=>b.time.localeCompare(a.time))
+ if(!rows.length)return '<section>目前沒有已載入的活動。可在家用電腦查看健康資料。</section>'
+ const latest=rows[0].time.slice(0,10),end=Date.parse(latest)
+ const week=rows.filter(a=>{const dt=end-Date.parse(a.time.slice(0,10));return dt>=0&&dt<7*86400000})
+ const hours=week.filter(a=>Number.isFinite(a.seconds)&&a.seconds>0)
+ const days=new Set(week.map(a=>a.time.slice(0,10))).size
+ return '<section><h2>近七天活動</h2><small>截至 '+esc(latest)+' · 僅統計已載入的報告</small>'+
+ '<div class="studioStats"><div><b>'+days+'</b> 活動日</div><div><b>'+(hours.length?Math.round(hours.reduce((n,a)=>n+a.seconds,0)/60):'—')+'</b> 分鐘</div></div>'+
+ '<p class="muted">未記錄的日期不等於休息日。缺少時間的活動不計入分鐘。</p></section>'+
+ '<section><h2>身體與恢復</h2><p>體重、體脂、身體能量、壓力、睡眠、HRV 和靜息心率的 28 天趨勢只在家用電腦顯示。</p></section>'
+}
+function formPanel(){
+ const run=data.reports[sel]&&running(data.reports[sel])?data.reports[sel]:null
+ return '<section><h2>影片步頻</h2><p>選擇原速跑步影片，逐次暫停在左右腳交替落地的畫面。第一次落地按一次，至少標記四次。</p>'+
+ (run?'<p class="ai">'+date(run)+' · 全程平均步頻 '+(Number.isFinite(run.cadence)&&run.cadence>0?Math.round(run.cadence)+' 步／分':'未提供')+'</p>':'')+
+ '<input type="file" accept="video/*" id="film" aria-label="選擇跑步影片"><video id="clip" controls playsinline hidden></video>'+
+ '<div class="tabs"><button id="mark" disabled>標記落地</button><button id="undoMark" disabled>撤銷一次</button></div>'+
+ '<p id="cadence" role="status">影片只在此分頁播放，不上傳、不保存。</p>'+
+ '<small>片段和全程的步頻不可直接比較。離開本頁會清除標記。完整骨架與角度分析請使用家用功能。</small></section>'
+}
+function measureSteps(points){
+ if(points.length<4)return null
+ return Math.round(60*(points.length-1)/(points.at(-1)-points[0]))
+}
+function bindVideo(){
+ const film=$('#film'),clip=$('#clip'),mark=$('#mark'),undo=$('#undoMark'),out=$('#cadence')
+ const points=[]
+ function update(){
+  const rate=measureSteps(points)
+  undo.disabled=!points.length
+  out.textContent='已標記 '+points.length+' 次'+(rate?' · 片段約 '+rate+' 步／分':' · 至少需要四次落地')
+ }
+ film.onchange=()=>{
+  stopVideo();points.length=0;update();mark.disabled=true;clip.hidden=true
+  clip.removeAttribute('src')
+  const f=film.files[0]
+  if(!f||!f.type.startsWith('video/')){out.textContent='請選擇瀏覽器支援的影片。';return}
+  videoURL=URL.createObjectURL(f);clip.src=videoURL;clip.hidden=false
+ }
+ clip.onloadedmetadata=()=>{mark.disabled=false}
+ clip.onerror=()=>{mark.disabled=true;out.textContent='無法播放，請改用支援的影片格式。'}
+ mark.onclick=()=>{
+  clip.pause()
+  const t=clip.currentTime,gap=t-points.at(-1)
+  if(!Number.isFinite(t)||points.length&&(gap<.15||gap>1.2)){
+   out.textContent='請往後移到下一次落地，確認沒有漏步或重複標記。';return
+  }
+  points.push(t);update()
+ }
+ undo.onclick=()=>{points.pop();update()}
+}
+const workouts=['輕鬆跑','長距離','節奏跑','間歇跑','恢復跑']
+function musicPanel(){
+ return '<section><h2>跑步音樂</h2><label>選擇訓練類型<select id="workout">'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ '<div id="playlistOut"></div><label>Spotify 歌單或電台連結<input type="url" id="playlist" placeholder="https://open.spotify.com/playlist/…" autocomplete="off" maxlength="512"></label>'+
+ '<div class="tabs"><button id="saveMusic" class="active">存到這台裝置</button><button id="forgetMusic">解除連結</button></div><p role="status" id="musicStatus"></p>'+
+ '<small>這裡只儲存本瀏覽器的連結，不會修改 Spotify 歌曲。家用曲庫、每週輪替與歌曲偏好請在家用電腦開啟。</small></section>'
+}
+function musicUrl(s){
+ const found=/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|station\/(?:track|artist|album))\/[a-zA-Z0-9]{22})\/?(?:\?[^\s]*)?$/i.exec(String(s||'').trim())
+ return found&&!/[?&]pt=/i.test(s)?'https://open.spotify.com/'+found[1]:''
+}
+function bindMusic(){
+ const mode=$('#workout'),field=$('#playlist'),out=$('#playlistOut'),msg=$('#musicStatus')
+ const id=()=>'pocket-music-v1-'+mode.selectedIndex
+ function show(){
+  msg.textContent=''
+  let url=''
+  try{url=musicUrl(localStorage.getItem(id()))}catch{msg.textContent='此瀏覽器無法讀取連結。'}
+  field.value=url
+  const target=url||'https://open.spotify.com/search/'+encodeURIComponent(workouts[mode.selectedIndex]+' 音樂')
+  out.innerHTML='<a class="cta" target="_blank" rel="noreferrer" href="'+esc(target)+'">'+(url?'開啟歌單':'在 Spotify 找歌單')+' ↗</a>'
+ }
+ mode.onchange=show
+ $('#saveMusic').onclick=()=>{
+  const url=musicUrl(field.value)
+  if(!url){msg.textContent='請貼上 Spotify 一般歌單完整網址，不要使用協作者邀請。';return}
+  try{localStorage.setItem(id(),url);show();msg.textContent='已儲存於這台裝置。'}catch{msg.textContent='本機儲存失敗。'}
+ }
+ $('#forgetMusic').onclick=()=>{try{localStorage.removeItem(id());show();msg.textContent='已解除連結。'}catch{msg.textContent='無法變更本機儲存。'}}
+ show()
+}
+function studio(){
+ const tabs=[['health','健康'],['form','跑姿'],['music','Spotify'],['home','家用']]
+ const body={health:healthPanel,form:formPanel,music:musicPanel,home:()=>''}
+ return '<h1>訓練室</h1><div class="tabs">'+tabs.map(([k,l])=>button(l,'data-studio="'+k+'"',studioTab===k)).join('')+'</div>'+
+ body[studioTab]()+'<section class="homeCard"><h2>家用完整功能</h2><p>在家用電腦執行 first-start.cmd 後，可在此頁使用健康總覽、影片跑姿研究室和個人曲庫。手機不會連到家中的資料庫。</p>'+
+ '<button id="openHome" class="cta">'+($('#localStudio')?.innerHTML?'回到家用功能':'連接家用電腦')+'</button></section>'
+}
 function draw(top=true){
- nav.hidden=$('#refresh').hidden=$('#exit').hidden=false
+ stopVideo()
+ nav.hidden=$('#exit').hidden=false
+ $('#refresh').hidden=tab===4&&studioTab==='form'
  nav.innerHTML=labels.map((l,i)=>button('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'+l,'data-tab="'+i+'"',i===tab)).join('')
- main.innerHTML=[()=>report(data.reports[sel]),historyPage,trends,gear][tab]()
+ main.innerHTML=[()=>report(data.reports[sel]),historyPage,trends,gear,studio][tab]()
+ const pane=$('#localStudio')
+ if(pane)pane.hidden=tab!==4||studioTab!=='home'||!pane.innerHTML
+ if(tab===4&&studioTab==='form')bindVideo()
+ if(tab===4&&studioTab==='music')bindMusic()
  if(top)scrollTo(0,0)
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('button');if(!data||!b)return
+ const b=e.target.closest('button');if(!b)return
+ if(b.id==='openHome'){
+  if(data){studioTab='home';tab=4;draw(false)}
+  else main.innerHTML='<h1>家用訓練室</h1><p class="muted">健康、運動日誌、跑姿與音樂由這台電腦提供。關閉後回到報告登入頁。</p>'
+  homeFrame();$('#localStudio').scrollIntoView({block:'start'});return
+ }
+ if(b.id==='disconnect'){clearStudio();if(data)draw();else gate();return}
+ if(!data)return
  const d=b.dataset
  if('tab'in d)tab=+d.tab
+ else if('studio'in d){tab=4;studioTab=d.studio}
  else if('id'in d){sel=+d.id;tab=0}
  else if('period'in d)period=+d.period
  else if('filter'in d)filter=+d.filter
