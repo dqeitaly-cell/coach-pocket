@@ -18,7 +18,7 @@ function gate(){
  main.innerHTML='<div class="hero"><h3>RUN JOURNAL　/　02</h3><h1>每次運動，都有紀錄。</h1><p>從運動數據找出下次練習的重點，追蹤跑量與每雙跑鞋。</p></div><section><h2>本人登入</h2><p>在教練 LINE 私聊點「完整報告」，複製最新的 16 碼驗證碼。五分鐘內有效。</p><form><input type="password" aria-label="一次性驗證碼" autocomplete="one-time-code" placeholder="貼上驗證碼" required maxlength="32"><button class="cta">開啟我的報告 →</button></form>' + '<p class="muted">僅限私人裝置。登入維持 30 天，重新驗證會取代上一台裝置。</p></section>'+install
  main.innerHTML+='<section><h2>家用訓練室</h2><p>在家用電腦上直接查看健康、跑姿和音樂，不必取代手機的 LINE 登入。</p><button class="cta" id="openHome">連接家用電腦</button></section>'
  if(pendingMusic||musicMessage){
-  main.innerHTML=previewMusic()+'<button class="row" id="cancelMusicGate">返回登入頁</button>'
+  main.innerHTML=previewMusic()+(musicMessage.startsWith('已儲存')?listPanel():'')+'<button class="row" id="cancelMusicGate">返回登入頁</button>'
   return
  }
  $('form').onsubmit=e=>{e.preventDefault();const code=$('input').value.trim().toLowerCase();if(/^[a-f0-9]{16}$/.test(code))load(code);else note.textContent='請確認 16 碼驗證碼。'}
@@ -216,7 +216,93 @@ function todayPlan(rows,day){
  const hits=workouts.filter((w,i)=>rules[i].test(m[2]))
  return {name:m[2],rest,mode:!rest&&hits.length===1&&!/騎|自行車|游泳|重訓|單車|cycling|swim|bike|strength/i.test(m[2])?hits[0]:'',source:last.time.slice(5,10).replace('-','/')}
 }
+const mixPrefix='https://dqeitaly-cell.github.io/coach-pocket/#mix=1.'
+const playlistRoot='https://open.spotify.com/playlist/'
+const slotTitle=i=>i?'pocket-list-title-'+i:'pocket-main-title'
+const moodName=v=>({'-1':'聽膩了',1:'很帶勁',2:'普通',0:''})[v]
+function decodeMix(link){
+ if(!link.startsWith(mixPrefix))return null
+ const body=link.slice(mixPrefix.length)
+ if(!/^[A-Za-z0-9_-]{1,3000}$/.test(body))return null
+ try{
+  const bytes=Uint8Array.from(atob(body.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0))
+  const rows=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  if(!Array.isArray(rows)||!rows.length||rows.length>7)return null
+  const slots=new Set(),scores=new Map()
+  for(const r of rows){
+   if(!Array.isArray(r)||r.length!==4)return null
+   const [i,pid,name,mood]=r
+   if(!Number.isInteger(i)||i<0||i>6||slots.has(i)||typeof pid!=='string'||!/^[a-zA-Z0-9]{22}$/.test(pid)||
+    typeof name!=='string'||!name.trim()||[...name].length>45||/[\p{C}\p{Zl}\p{Zp}]/u.test(name)||
+    ![-1,0,1,2].includes(mood)||(scores.has(pid)&&scores.get(pid)!==mood))return null
+   slots.add(i);scores.set(pid,mood)
+  }
+  return {rows}
+ }catch{return null}
+}
+function exportMix(){
+ const rows=[]
+ for(let i=0;i<=workouts.length;i++){
+  const url=musicUrl(safeGet(musicKey(i)))
+  if(!url.startsWith(playlistRoot))continue
+  const mood=Number(safeGet('pocket-mood-'+url))
+  rows.push([i,url.slice(playlistRoot.length),musicName(url,i),[-1,1,2].includes(mood)?mood:0])
+ }
+ if(!rows.length)return ''
+ const bytes=new TextEncoder().encode(JSON.stringify(rows))
+ const link=mixPrefix+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ return decodeMix(link)?link:''
+}
+function previewSet(rows){
+ const conflicts=rows.filter(([i,pid,name,mood])=>{
+  const old=safeGet(musicKey(i)),rating=safeGet('pocket-mood-'+playlistRoot+pid)
+  return (old&&(old!==playlistRoot+pid||(safeGet(slotTitle(i))&&safeGet(slotTitle(i))!==name)))||
+   (rating&&mood&&Number(rating)!==mood)
+ })
+ return '<section class="incoming"><small>SPOTIFY　／　設定預覽</small><h2>帶入 '+rows.filter(r=>r[0]).length+' 種跑法'+(rows.some(r=>!r[0])?'與主歌單':'')+'</h2>'+
+ rows.map(([i,pid,name,mood])=>'<a class="mixRow" href="'+playlistRoot+pid+'" rel="noreferrer" target="_blank"><span>'+esc(workouts[i-1]||'主歌單')+'</span><b>'+esc(name)+'</b><small>'+(moodName(mood)||'↗')+'</small></a>').join('')+
+ '<p class="muted">只儲存在這個瀏覽器。匯入會帶入已評分的聽感，原有 Spotify 曲目和收藏不變。</p>'+
+ (conflicts.length?'<p>有 '+conflicts.length+' 筆設定不同，可選擇只補空位。</p><button id="fillMusic" class="cta">只補空位，保留原設定</button>':'')+
+ '<button class="cta" id="acceptMusic">'+(conflicts.length?'取代以上捷徑與聽感':'一次儲存全部捷徑')+'</button>'+
+ '<button class="quiet" id="cancelMusic">取消</button><p role="status">'+esc(musicMessage)+'</p></section>'
+}
+function saveMix(item,onlyEmpty){
+ const prior=new Map()
+ try{
+  const writes=new Map()
+  for(const [i,pid,name,mood] of item.rows){
+   if(onlyEmpty&&localStorage.getItem(musicKey(i)))continue
+   const url=playlistRoot+pid
+   writes.set(musicKey(i),url)
+   writes.set(slotTitle(i),name)
+   if(mood&&(!onlyEmpty||!localStorage.getItem('pocket-mood-'+url)))writes.set('pocket-mood-'+url,String(mood))
+  }
+  for(const [key,value] of writes){
+   prior.set(key,localStorage.getItem(key))
+   localStorage.setItem(key,value)
+  }
+  return true
+ }catch{
+  for(const [key,value] of [...prior].reverse()){
+   try{if(value===null||value===undefined)localStorage.removeItem(key);else localStorage.setItem(key,value)}catch{}
+  }
+  return false
+ }
+}
+function mixActions(){
+ return '<details class="transfer"><summary>帶到另一台裝置</summary><p>只包含歌單捷徑、名稱與聽感。貼到另一台的「我的 → Spotify」，或貼回家用版「傳回聽感」。</p>'+
+ '<button id="copyMix" class="cta">複製整組設定</button><p id="mixStatus" role="status"></p><textarea readonly hidden id="mixCopy" aria-label="整組設定連結"></textarea></details>'
+}
+function listPanel(){
+ const rows=[]
+ for(let i=1;i<=workouts.length;i++){
+  const url=musicUrl(safeGet(musicKey(i)))
+  if(url)rows.push('<a class="mixRow" target="_blank" rel="noreferrer" href="'+esc(url)+'"><span>'+workouts[i-1]+'</span><b>'+esc(musicName(url,i))+'</b><small>↗</small></a>')
+ }
+ return rows.length?'<section class="mixPanel"><small>固定歌單　'+rows.length+' / 6</small><h2>選一張直接聽</h2>'+rows.join('')+'</section>':''
+}
 function importInfo(hash){
+ if(hash.startsWith('#mix='))return decodeMix(mixPrefix.split('#')[0]+hash)
  const m=/^#music=([a-zA-Z0-9]{22})(?:&name=([^&]{1,420}))?$/.exec(hash)
  if(!m)return null
  try{
@@ -227,14 +313,15 @@ function importInfo(hash){
 }
 let activeMusicMode='',pendingMusic=null, musicMessage='', selectedDay='', chosenMode='', alternate=0
 function readImport(){
- if(!window.location?.hash.startsWith('#music='))return
+ if(!/^#(music|mix)=/.test(window.location?.hash||''))return
  pendingMusic=importInfo(window.location.hash)
  window.history.replaceState(null,'',window.location.pathname+window.location.search)
  musicMessage=pendingMusic?'':'歌單連結格式有誤，沒有儲存。'
  tab=5
 }
 function previewMusic(){
- if(!pendingMusic)return musicMessage?'<p class="ai" role="status">'+esc(musicMessage)+'</p>'+(!data&&musicMessage.startsWith('已儲存')?'<a class="cta" href="'+esc(musicUrl(safeGet(MAIN_MUSIC)))+'" rel="noreferrer">開啟 Spotify ↗</a>':''):''
+ if(!pendingMusic)return musicMessage?'<p class="ai" role="status">'+esc(musicMessage)+'</p>'+(!data&&musicMessage.startsWith('已儲存')&&musicUrl(safeGet(MAIN_MUSIC))?'<a class="cta" href="'+esc(musicUrl(safeGet(MAIN_MUSIC)))+'" rel="noreferrer">開啟 Spotify ↗</a>':''):''
+ if(pendingMusic.rows)return previewSet(pendingMusic.rows)
  const existing=musicUrl(safeGet(MAIN_MUSIC))
  const conflict=existing&&existing!==pendingMusic.url
  return '<section class="incoming"><small>手機歌單捷徑</small><h2>'+esc(pendingMusic.name)+'</h2>'+
@@ -245,7 +332,7 @@ function previewMusic(){
 }
 function musicName(url,i){
  if(i===0&&url===musicUrl(safeGet(MAIN_MUSIC)))return safeGet('pocket-main-title').slice(0,45)||'我的主歌單'
- return workouts[i-1]+'歌單'
+ return safeGet(slotTitle(i)).slice(0,45)||workouts[i-1]+'歌單'
 }
 function saveMain(item){
  if(!item||musicUrl(item.url)!==item.url||!item.url.startsWith('https://open.spotify.com/playlist/'))return false
@@ -298,12 +385,12 @@ function todayPage(){
  '<button class="row" data-studio="home">家用健康總覽與日誌 <b>›</b></button>'
 }
 function musicPanel(){
- return '<section><h2>我的 Spotify 歌單</h2><label>歌單用途<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ return '<div id="fixedList"></div><section><h2>我的 Spotify 歌單</h2><label>歌單用途<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
  '<div id="playlistOut"></div><p role="status" id="musicStatus"></p>'+
- '<details id="musicEdit"><summary>匯入或更換歌單</summary><p>在這個視窗貼上教練的設定連結，或 Spotify 的一般分享網址。</p>'+
- '<label>設定連結、歌單或電台<input type="url" id="playlist" placeholder="貼上連結" autocomplete="off" maxlength="640"></label>'+
+ '<details id="musicEdit"><summary>匯入或更換歌單</summary><p>可一次貼上整組設定。單張歌單請先選用途，再貼上 Spotify 網址。</p>'+
+ '<label>設定連結、歌單或電台<input type="url" id="playlist" placeholder="貼上連結" autocomplete="off" maxlength="3100"></label>'+
  '<div class="tabs"><button id="saveMusic" class="active">儲存捷徑</button><button id="forgetMusic">移除捷徑</button></div></details>'+
- '<button data-tab="5" class="cta">回到今天</button><small>設定一次後，同一張歌單換歌不用再匯入。捷徑只存在這個瀏覽器，不會更改 Spotify 音樂庫。</small></section>'
+ mixActions()+'<button data-tab="5" class="cta">回到今天</button><small>設定一次後，同一張歌單換歌不用再匯入。捷徑只存在這個瀏覽器，不會更改 Spotify 音樂庫。</small></section>'
 }
 function musicUrl(s){
  const found=/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|station\/(?:track|artist|album))\/[a-zA-Z0-9]{22})\/?(?:\?[^\s]*)?$/i.exec(String(s||'').trim())
@@ -319,6 +406,7 @@ function bindMusic(){
  const id=()=>musicKey(mode.selectedIndex)
  function show(){
   msg.textContent=''
+  $('#fixedList').innerHTML=listPanel()
   const url=musicUrl(safeGet(id()))
   $('#musicEdit').open=!url
   field.value=url
@@ -328,14 +416,28 @@ function bindMusic(){
    '<p class="muted">還沒有'+kind+'私人歌單捷徑。已有歌單就從下方匯入，新歌單可在教練對話中建立。</p>'
  }
  mode.onchange=show
+ $('#copyMix').onclick=async()=>{
+  const link=exportMix(),hint=$('#mixStatus'),box=$('#mixCopy')
+  box.hidden=true;box.value=''
+  if(!link){hint.textContent='目前沒有可傳送的 Spotify 歌單。';return}
+  try{await navigator.clipboard.writeText(link);hint.textContent='已複製，請貼到自己的另一台裝置。'}
+  catch{box.hidden=false;box.value=link;box.select();hint.textContent='請長按下方連結並複製。'}
+ }
  $('#saveMusic').onclick=()=>{
+  const value=field.value.trim()
+  if(value.startsWith(mixPrefix.split('#')[0]+'#mix=')){
+   const batch=decodeMix(value)
+   if(!batch){msg.textContent='設定連結不完整，請重新複製。';return}
+   pendingMusic=batch;musicMessage='';tab=5;draw();return
+  }
   const item=incomingUrl(field.value)
   const url=item?.url||musicUrl(field.value)
   if(!url){msg.textContent='請貼上完整設定連結或 Spotify 一般歌單連結，請勿使用協作者邀請。';return}
   try{
    if(mode.selectedIndex===0&&item){if(!saveMain(item))throw Error()}
    else{
-    if(!mode.selectedIndex&&url!==safeGet(MAIN_MUSIC))localStorage.removeItem('pocket-main-title')
+    if(url!==safeGet(id()))localStorage.removeItem(slotTitle(mode.selectedIndex))
+    if(item)localStorage.setItem(slotTitle(mode.selectedIndex),item.name)
     localStorage.setItem(id(),url)
    }
    alternate=0;show();msg.textContent='已儲存，回到今天即可開啟。'
@@ -343,7 +445,7 @@ function bindMusic(){
  }
  $('#forgetMusic').onclick=()=>{try{
   localStorage.removeItem(id())
-  if(!mode.selectedIndex)localStorage.removeItem('pocket-main-title')
+  localStorage.removeItem(slotTitle(mode.selectedIndex))
   alternate=0;show();msg.textContent='已移除本機捷徑。'
  }catch{msg.textContent='無法變更本機儲存。'}}
  show()
@@ -374,9 +476,10 @@ function draw(top=true){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
- if(b.id==='acceptMusic'||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
-  if(b.id==='acceptMusic'&&pendingMusic){
-   if(!saveMain(pendingMusic)){musicMessage='無法儲存，請確認瀏覽器允許本機儲存。'}
+ if(b.id==='acceptMusic'||b.id==='fillMusic'||b.id==='cancelMusic'||b.id==='cancelMusicGate'){
+  if((b.id==='acceptMusic'||b.id==='fillMusic')&&pendingMusic){
+   const success=pendingMusic.rows?saveMix(pendingMusic,b.id==='fillMusic'):saveMain(pendingMusic)
+   if(!success){musicMessage='無法儲存，請確認瀏覽器允許本機儲存。'}
    else{pendingMusic=null;alternate=0;musicMessage='已儲存到這個瀏覽器。'+(data?'':'若主畫面 App 是另一個視窗，請在該視窗另外匯入一次。')}
   }else{pendingMusic=null;musicMessage=''}
   if(data){tab=5;draw()}else gate()
@@ -418,6 +521,6 @@ document.addEventListener('click',e=>{
 window.addEventListener('pageshow',e=>{if(e.persisted)load()})
 window.addEventListener('storage',e=>{if(e.key===key){gate();load()}})
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
-window.addEventListener('hashchange',()=>{if(window.location?.hash.startsWith('#music=')){readImport();if(data)draw();else gate()}})
+window.addEventListener('hashchange',()=>{if(/^#(music|mix)=/.test(window.location?.hash||'')){readImport();if(data)draw();else gate()}})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&data&&tab===5&&selectedDay!==taipeiDay())draw()})
 if(self===top){readImport();load()}
