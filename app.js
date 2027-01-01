@@ -240,9 +240,10 @@ function decodeMix(link){
   return {rows}
  }catch{return null}
 }
+const hasTraining=()=>workouts.some((_,j)=>musicUrl(safeGet(musicKey(j+1))))
 function exportMix(){
  const rows=[]
- for(let i=0;i<=workouts.length;i++){
+ for(let i=hasTraining()?1:0;i<=workouts.length;i++){
   const url=musicUrl(safeGet(musicKey(i)))
   if(!url.startsWith(playlistRoot))continue
   const mood=Number(safeGet('pocket-mood-'+url))
@@ -254,13 +255,14 @@ function exportMix(){
  return decodeMix(link)?link:''
 }
 function previewSet(rows){
+ if(rows.some(r=>r[0]))rows=rows.filter(r=>r[0])
  const conflicts=rows.filter(([i,pid,name,mood])=>{
   const old=safeGet(musicKey(i)),rating=safeGet('pocket-mood-'+playlistRoot+pid)
   return (old&&(old!==playlistRoot+pid||(safeGet(slotTitle(i))&&safeGet(slotTitle(i))!==name)))||
    (rating&&mood&&Number(rating)!==mood)
  })
  return '<section class="incoming"><small>SPOTIFY　／　設定預覽</small><h2>帶入 '+rows.filter(r=>r[0]).length+' 種跑法'+(rows.some(r=>!r[0])?'與主歌單':'')+'</h2>'+
- rows.map(([i,pid,name,mood])=>'<a class="mixRow" href="'+playlistRoot+pid+'" rel="noreferrer" target="_blank"><span>'+esc(workouts[i-1]||'主歌單')+'</span><b>'+esc(name)+'</b><small>'+(moodName(mood)||'↗')+'</small></a>').join('')+
+ rows.map(([i,pid,name,mood])=>'<a class="mixRow" href="'+playlistRoot+pid+'" rel="noreferrer" target="_blank"><span>'+esc(workouts[i-1]||'主歌單')+'</span><b>'+esc(i?workouts[i-1]+'歌單':name)+'</b><small>'+(moodName(mood)||'↗')+'</small></a>').join('')+
  '<p class="muted">只儲存在這個瀏覽器。匯入會帶入已評分的聽感，原有 Spotify 曲目和收藏不變。</p>'+
  (conflicts.length?'<p>有 '+conflicts.length+' 筆設定不同，可選擇只補空位。</p><button id="fillMusic" class="cta">只補空位，保留原設定</button>':'')+
  '<button class="cta" id="acceptMusic">'+(conflicts.length?'取代以上捷徑與聽感':'一次儲存全部捷徑')+'</button>'+
@@ -271,6 +273,7 @@ function saveMix(item,onlyEmpty){
  try{
   const writes=new Map()
   for(const [i,pid,name,mood] of item.rows){
+   if(!i&&item.rows.some(r=>r[0]))continue
    if(onlyEmpty&&localStorage.getItem(musicKey(i)))continue
    const url=playlistRoot+pid
    writes.set(musicKey(i),url)
@@ -320,7 +323,7 @@ function readImport(){
  tab=5
 }
 function previewMusic(){
- if(!pendingMusic)return musicMessage?'<p class="ai" role="status">'+esc(musicMessage)+'</p>'+(!data&&musicMessage.startsWith('已儲存')&&musicUrl(safeGet(MAIN_MUSIC))?'<a class="cta" href="'+esc(musicUrl(safeGet(MAIN_MUSIC)))+'" rel="noreferrer">開啟 Spotify ↗</a>':''):''
+ if(!pendingMusic)return musicMessage?'<p class="ai" role="status">'+esc(musicMessage)+'</p>'+(!data&&!hasTraining()&&musicMessage.startsWith('已儲存')&&musicUrl(safeGet(MAIN_MUSIC))?'<a class="cta" href="'+esc(musicUrl(safeGet(MAIN_MUSIC)))+'" rel="noreferrer">開啟 Spotify ↗</a>':''):''
  if(pendingMusic.rows)return previewSet(pendingMusic.rows)
  const existing=musicUrl(safeGet(MAIN_MUSIC))
  const conflict=existing&&existing!==pendingMusic.url
@@ -332,7 +335,7 @@ function previewMusic(){
 }
 function musicName(url,i){
  if(i===0&&url===musicUrl(safeGet(MAIN_MUSIC)))return safeGet('pocket-main-title').slice(0,45)||'我的主歌單'
- return safeGet(slotTitle(i)).slice(0,45)||workouts[i-1]+'歌單'
+ return workouts[i-1]+'歌單'
 }
 function saveMain(item){
  if(!item||musicUrl(item.url)!==item.url||!item.url.startsWith('https://open.spotify.com/playlist/'))return false
@@ -346,23 +349,25 @@ function saveMain(item){
 function musicChoices(mode){
  const seen=new Set(),list=[]
  const first=workouts.indexOf(mode)+1
- for(const i of [first,0,...workouts.map((_,j)=>j+1)]){
+ for(const i of (hasTraining()?[first,...workouts.map((_,j)=>j+1)]:[0])){
+  if(!i&&hasTraining())continue
   const url=musicUrl(safeGet(musicKey(i)))
   if(!url||seen.has(url))continue
   seen.add(url)
   list.push({url,i,title:musicName(url,i),score:Number(safeGet('pocket-mood-'+url))||0})
  }
- return list.sort((a,b)=>(a.score===-1)-(b.score===-1)||Number(b.i===first)-Number(a.i===first)||Number(b.score===1)-Number(a.score===1))
+ return list.sort((a,b)=>Number(b.i===first)-Number(a.i===first)||(a.score===-1)-(b.score===-1)||Number(b.score===1)-Number(a.score===1))
 }
 function musicCard(mode){
+ if(!mode&&hasTraining())return '<section class="listen"><h2>依訓練模式聽歌</h2><p>選擇上方跑法，就能開啟對應歌單。</p><button data-studio="music">查看訓練歌單</button></section>'
  const list=musicChoices(mode),current=list[alternate%list.length]
- if(!current)return '<section class="listen"><small>SPOTIFY</small><h2>把歌單帶到手機</h2><p>複製教練給你的設定連結或 Spotify 歌單連結，第一次匯入後就能在這裡播放。</p><button class="cta" data-studio="music">匯入歌單</button></section>'
+ if(!current||(hasTraining()&&list[0].i!==workouts.indexOf(mode)+1))return '<section class="listen"><small>SPOTIFY</small><h2>把歌單帶到手機</h2><p>複製教練給你的設定連結或 Spotify 歌單連結，第一次匯入後就能在這裡播放。</p><button class="cta" data-studio="music">匯入歌單</button></section>'
  const {url,title,score}=current
  const rating=(v,label)=>'<button data-mood="'+v+'" aria-pressed="'+(score===v)+'">'+label+'</button>'
  return '<section class="listen"><div class="between"><small>SPOTIFY　／　'+(current.i?workouts[current.i-1]:'我的主歌單')+'</small><button class="quiet" data-studio="music">管理</button></div>'+
  '<h2>'+esc(title)+'</h2><div class="playrow"><a class="cta" href="'+esc(url)+'" rel="noreferrer" target="_blank">▶　開啟 Spotify</a>'+
  (list.length>1?'<button id="nextMusic">換一張</button>':'')+'</div>'+
- '<details><summary>這張聽起來如何？</summary><div class="tabs">'+rating(1,'很帶勁')+rating(2,'普通')+rating(-1,'聽膩了')+'</div><small>只影響此裝置的排序，再按一次取消。聽膩的歌單排到最後。</small></details></section>'
+ '<details><summary>這張聽起來如何？</summary><div class="tabs">'+rating(1,'很帶勁')+rating(2,'普通')+rating(-1,'聽膩了')+'</div><small>只影響此裝置的排序，再按一次取消。優先保留當天跑法，聽膩的備選歌單排到最後。</small></details></section>'
 }
 function todayPage(){
  const day=taipeiDay(),plan=todayPlan(data.reports,day)
@@ -385,7 +390,7 @@ function todayPage(){
  '<button class="row" data-studio="home">家用健康總覽與日誌 <b>›</b></button>'
 }
 function musicPanel(){
- return '<div id="fixedList"></div><section><h2>我的 Spotify 歌單</h2><label>歌單用途<select id="workout"><option>我的主歌單</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
+ return '<div id="fixedList"></div><section><h2>訓練歌單設定</h2><label>訓練模式<select id="workout"><option hidden disabled>選擇跑法</option>'+workouts.map(w=>'<option>'+w+'</option>').join('')+'</select></label>'+
  '<div id="playlistOut"></div><p role="status" id="musicStatus"></p>'+
  '<details id="musicEdit"><summary>匯入或更換歌單</summary><p>可一次貼上整組設定。單張歌單請先選用途，再貼上 Spotify 網址。</p>'+
  '<label>設定連結、歌單或電台<input type="url" id="playlist" placeholder="貼上連結" autocomplete="off" maxlength="3100"></label>'+
@@ -402,7 +407,7 @@ function incomingUrl(s){
 }
 function bindMusic(){
  const mode=$('#workout'),field=$('#playlist'),out=$('#playlistOut'),msg=$('#musicStatus')
- mode.selectedIndex=0
+ mode.selectedIndex=Math.max(1,workouts.indexOf(activeMusicMode)+1)
  const id=()=>musicKey(mode.selectedIndex)
  function show(){
   msg.textContent=''
@@ -434,10 +439,9 @@ function bindMusic(){
   const url=item?.url||musicUrl(field.value)
   if(!url){msg.textContent='請貼上完整設定連結或 Spotify 一般歌單連結，請勿使用協作者邀請。';return}
   try{
-   if(mode.selectedIndex===0&&item){if(!saveMain(item))throw Error()}
-   else{
+   {
     if(url!==safeGet(id()))localStorage.removeItem(slotTitle(mode.selectedIndex))
-    if(item)localStorage.setItem(slotTitle(mode.selectedIndex),item.name)
+    if(item)localStorage.setItem(slotTitle(mode.selectedIndex),workouts[mode.selectedIndex-1]+'歌單')
     localStorage.setItem(id(),url)
    }
    alternate=0;show();msg.textContent='已儲存，回到今天即可開啟。'
@@ -454,7 +458,7 @@ function studio(){
  const tabs=[['health','健康'],['form','跑姿'],['music','Spotify'],['home','家用']]
  const body={health:healthPanel,form:formPanel,music:musicPanel,home:()=>''}
  return '<h1>我的訓練室</h1><div class="tabs">'+tabs.map(([k,l])=>button(l,'data-studio="'+k+'"',studioTab===k)).join('')+'</div>'+
- body[studioTab]()+'<section class="homeCard"><h2>家用完整功能</h2><p>在家用電腦執行 first-start.cmd 後，可在此頁使用健康總覽、影片跑姿研究室和個人曲庫。手機不會連到家中的資料庫。</p>'+
+ body[studioTab]()+'<a class="row" href="./progress.html" target="_blank" rel="noopener">開發進度與驗收清單 ↗</a><section class="homeCard"><h2>家用完整功能</h2><p>在家用電腦執行 first-start.cmd 後，可在此頁使用健康總覽、影片跑姿研究室和個人曲庫。手機不會連到家中的資料庫。</p>'+
  '<button id="openHome" class="cta">'+($('#localStudio')?.innerHTML?'回到家用功能':'連接家用電腦')+'</button></section>'
 }
 function draw(top=true){

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>私人教練 2.0 ｜ 開發進度</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103b35;--gray:#516a65;--line:#dfe7e2;--lime:#c9fc7b;--done:#147461;--test:#eab752;--work:#7898bd}
+body{margin:0;background:#f3f6f1;color:var(--ink);font:16px/1.65 "Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:30px 34px 46px}
+header,.bar,.identity,.count,.strip,.tabs,summary,footer{display:flex;align-items:center}
+header,.bar,footer{justify-content:space-between;gap:12px}
+header{margin-bottom:26px}
+.identity{gap:12px;font-size:20px;font-weight:800;letter-spacing:.05em}
+.identity svg{width:40px;height:40px}
+time,.mono,.tag,small{font:600 12px/1.5 "Consolas","Microsoft JhengHei",monospace;letter-spacing:.07em}
+time,small{color:var(--gray)}
+.hero{position:relative;isolation:isolate;background:linear-gradient(109deg,#0a342f,#125047);color:white;border-radius:26px;padding:34px 38px;overflow:hidden}
+.track{position:absolute;right:-54px;top:-54px;width:440px;z-index:-1;transform:rotate(-24deg)}
+.hero .mono{color:var(--lime);letter-spacing:.15em}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.28;letter-spacing:.035em;margin:13px 0}
+.hero p{max-width:68%;color:#e4f2e9;line-height:1.8}
+.tag{display:inline-block;background:#ffffff19;border:1px solid #ffffff35;color:white;border-radius:40px;margin-left:10px;padding:4px 12px;letter-spacing:.03em}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:28px 0 0;border-top:1px solid #ffffff33;padding-top:20px;gap:14px}
+.metrics div{display:flex;align-items:baseline;gap:10px}
+.metrics div+div{border-left:1px solid #ffffff33;padding-left:24px}
+.metrics b{font-size:34px;line-height:1.1;color:var(--lime);font-weight:650}
+.metrics span{font-size:14px;color:white}
+h2{font-size:23px;line-height:1.4;letter-spacing:.035em}
+.bar{margin:34px 0 16px;flex-wrap:wrap}
+.tabs{gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;cursor:pointer;padding:10px 16px;border-radius:12px;border:1px solid #d4e0d7;background:#fff;color:var(--gray);font-weight:600}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+button:hover{border-color:var(--done)}
+:focus-visible{outline:3px solid #d88313;outline-offset:3px}
+.box,.card{border:1px solid var(--line);background:white;border-radius:20px}
+.box{padding:8px 24px}
+.strip{gap:5px;padding:15px 0 10px}
+.strip i{background:var(--work);height:7px;border-radius:5px;flex:1}
+.strip i:nth-child(-n+2){background:var(--done)}
+.strip i:nth-child(n+3):nth-child(-n+4){background:var(--test)}
+.count{justify-content:space-between;color:var(--gray);font-size:13px;margin-bottom:14px}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;gap:18px;padding:19px 2px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:400 22px/1 system-ui;color:#648078;width:16px;text-align:center}
+details[open] summary:after{content:"−"}
+summary .mono{color:var(--gray);font-size:13px;min-width:22px}
+.desc{flex:1;min-width:0}
+.desc b{font-size:17px}
+.desc span{display:block;text-wrap:balance;margin-top:3px;color:var(--gray);font-size:14px}
+.state{font-weight:bold;font-size:13px;border-radius:20px;padding:4px 13px;background:#e8eff8;color:#335b88;white-space:nowrap}
+[data-state="done"] .state{background:#e2f4e9;color:#166b53}
+[data-state="test"] .state{background:#fff0cb;color:#815203}
+details p{margin:0 36px 18px 42px;background:#f5f8f5;padding:14px 18px;border-radius:14px;font-size:14px}
+.lower{margin-top:22px;display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+.card{padding:25px 28px}
+.card h2{font-size:20px}
+.card p,.card li{color:var(--gray);font-size:14px}
+.card p{margin-top:12px}
+ol{margin:14px 0 0;padding-left:20px}
+li+li{margin-top:9px}
+li::marker{color:var(--done);font-weight:700}
+.card b{color:var(--ink)}
+.release{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.release b{background:#f0f6ef;padding:12px 15px;border-radius:12px;font-size:21px}
+.release small{display:block;font-size:11px}
+footer{margin-top:20px;font-size:12px;color:var(--gray);align-items:flex-start}
+[hidden]{display:none!important}
+@media(max-width:760px){
+main{padding:20px 15px 32px}header{margin-bottom:18px}.identity{font-size:16px;gap:8px}.identity svg{width:32px;height:32px}time{font-size:11px;letter-spacing:0}
+.hero{padding:24px 21px;border-radius:21px}.track{opacity:.27;width:340px;right:-145px}
+.hero p{max-width:none;font-size:14px}.metrics{gap:8px;margin-top:18px;padding-top:18px}.metrics div{display:block}
+.metrics div+div{padding-left:12px}.metrics b{font-size:26px;display:block}.metrics span{font-size:12px}
+.bar{margin:27px 0 12px;gap:12px}.tabs{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}button{padding:10px 0;font-size:13px}
+.box{padding:4px 15px}.count{font-size:12px}.count span+span{display:none}
+summary{gap:8px;display:grid;grid-template-columns:25px 1fr auto 16px;padding:16px 0}
+.desc{display:contents}.desc b{font-size:15px}.desc span{grid-area:2/2/3/5;margin:0;font-size:13px}
+.state{font-size:12px;padding:3px 8px}details p{margin:0 0 14px 0}.lower{grid-template-columns:1fr;gap:14px}.card{padding:20px}
+footer{display:block}footer span{display:block;margin-top:6px}
+}
+@media print{
+body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:after{display:none}
+.hero{padding:20px}.bar{margin-top:16px}summary{padding:9px 0}.lower{gap:10px}.card{padding:14px}details,.card{break-inside:avoid}
+}
+</style>
+</head>
+<body><main>
+<header>
+<div class="identity"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#103b35" rx="13"/><path d="M6 23h8l5-14 4 22 5-13h6" stroke="#c9fc7b" fill="none" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>私人教練 2.0</div>
+<time datetime="2027-01-01">進度快照　2027.01.01</time>
+</header>
+<section class="hero">
+<svg class="track" viewBox="0 0 440 330" fill="none" aria-hidden="true">
+<g stroke="#8dd3ab" opacity=".25" stroke-width="1.5">
+<rect x="26" y="25" width="385" height="236" rx="118"/>
+<rect x="37" y="36" width="363" height="214" rx="107"/>
+<rect x="48" y="47" width="341" height="192" rx="96"/>
+<rect x="59" y="58" width="319" height="170" rx="85"/>
+<rect x="70" y="69" width="297" height="148" rx="74"/>
+<rect x="81" y="80" width="275" height="126" rx="63"/>
+<rect x="92" y="91" width="253" height="104" rx="52"/>
+<rect x="103" y="102" width="231" height="82" rx="41"/>
+</g><path d="M149 57h117a86 86 0 0 1 86 86" stroke="#c9fc7b" stroke-width="3" stroke-linecap="round"/><circle cx="352" cy="143" r="7" fill="#c9fc7b"/><circle cx="352" cy="143" r="13" stroke="#c9fc7b" opacity=".5"/>
+</svg>
+<div class="mono">第二階段　/　SPOTIFY <span class="tag">進行中</span></div>
+<h1>固定歌單與跨裝置匯入</h1>
+<p>按訓練模式選歌，不另設曲風主歌單。手機版已發布，下一步是在 iPhone 主畫面版確認匯入後能保留設定，並從「今天」開啟對應歌單。</p>
+<div class="metrics">
+<div><b>6 / 6</b><span>跑法已配對</span></div>
+<div><b>5</b><span>張換歌預覽</span></div>
+<div><b>270</b><span>項離線測試通過</span></div>
+</div></section>
+<div class="bar"><h2>開發清單</h2>
+<div class="tabs" role="group" aria-label="依狀態篩選">
+<button type="button" data-filter="all" aria-pressed="true">全部 8</button>
+<button type="button" data-filter="done" aria-pressed="false">已完成 2</button>
+<button type="button" data-filter="test" aria-pressed="false">待實測 2</button>
+<button type="button" data-filter="work" aria-pressed="false">開發中 4</button>
+</div></div>
+<section class="box" aria-label="開發優先順序">
+<div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="count"><span id="results" role="status">共 8 項，依優先級排列</span><span>每格代表一項功能　·　展開查看驗收細節</span></div>
+<details data-state="test">
+<summary><span class="mono">P0</span><span class="desc"><b>手機與電腦的歌單捷徑</b><span>一次匯入全部跑法，可只補空位。聽感需手動傳回。</span></span><span class="state">待實測</span></summary>
+<p>已驗證整組連結往返、取消、原設定保留與寫入失敗還原。待確認 iPhone 主畫面版重新開啟後仍保留捷徑。尚無背景雙向同步。</p></details>
+<details data-state="test">
+<summary><span class="mono">P0</span><span class="desc"><b>簡化 Spotify 操作</b><span>開啟設定連結即可預覽，日常從「今天」直接開歌單。</span></span><span class="state">待實測</span></summary>
+<p>一般瀏覽器可直接開設定連結。若 iPhone 主畫面版使用獨立儲存空間，首次需在 App 內貼一次整組連結。待測從主畫面返回 Spotify 的流程。</p></details>
+<details data-state="done">
+<summary><span class="mono">P1</span><span class="desc"><b>「今天」首頁</b><span>整合當天課表、音樂、常用鞋與最近活動。</span></span><span class="state">已完成</span></summary>
+<p>已測試手動切換跑法、取消選擇、休息日及缺少課表時的畫面。手動切換不更動 Garmin。</p></details>
+<details data-state="done">
+<summary><span class="mono">P1</span><span class="desc"><b>依 Garmin 課表搭配歌單</b><span>從近期報告辨識當天課表，缺少資料時可手動選擇。</span></span><span class="state">已完成</span></summary>
+<p>依日期和可辨識的訓練類型配對。休息日不主動推薦跑步歌單。資料來自既有報告，手錶臨時改課後，仍要確認報告是否已更新。</p></details>
+<details data-state="work">
+<summary><span class="mono">P1</span><span class="desc"><b>固定歌單與每週換歌</b><span>五張訓練歌單可預覽換歌，比賽歌單保留原曲序。</span></span><span class="state">開發中</span></summary>
+<p>五張訓練歌單本週各建議替換約四分之一。仍需補上套用前重讀曲序、本人確認與寫入後核對。</p></details>
+<details data-state="work">
+<summary><span class="mono">P2</span><span class="desc"><b>跑姿分析連結運動紀錄</b><span>家用版可關聯跑姿觀察，手機可從活動開啟影片分析。</span></span><span class="state">開發中</span></summary>
+<p>影片留在瀏覽器處理。後續要補齊每次跑步的觀察回顧與跨次比較，並區分影片實測和 Garmin 原始數據。</p></details>
+<details data-state="work">
+<summary><span class="mono">P2</span><span class="desc"><b>跑鞋里程與輪替建議</b><span>可按跑法設定常用鞋，已有活動選鞋與進度查詢。</span></span><span class="state">開發中</span></summary>
+<p>待整合單鞋累積里程、同類訓練表現與輪替建議。現有 LINE 選鞋流程保留，這次沒有送出任何訊息。</p></details>
+<details data-state="work">
+<summary><span class="mono">P3</span><span class="desc"><b>個人化音樂偏好</b><span>手機聽感可調整歌單排序，家用版可記錄單曲偏好。</span></span><span class="state">開發中</span></summary>
+<p>可手動傳回相符歌單的聽感。仍需整合跨週偏好、重複曲目與不同跑法的推薦成效。</p></details>
+</section>
+<div class="lower">
+<section class="card"><h2>下一步　·　iPhone 驗收</h2>
+<ol><li>在主畫面開啟私人教練，前往「我的 → Spotify → 匯入或更換歌單」，貼入整組連結。</li>
+<li>按「儲存捷徑」，預覽後確認。若有舊設定，優先選「只補空位」。重開後應看到 <b>6 / 6</b>。</li>
+<li>到「今天」切換跑法，確認 Spotify 開啟相符的歌單。再測試「換一張」與聽感排序。</li></ol></section>
+<section class="card"><h2>驗證與發布</h2>
+<div class="release"><b>189 / 189<small>Python</small></b><b>81 / 81<small>JavaScript</small></b></div>
+<p><b>手機網站</b>　已改為六種訓練模式。測試涵蓋新功能與既有功能，未包含本人 iPhone 實測。</p>
+<p><b>家用版</b>　程式與資料保留在家用電腦。沿用現有歌單，未改動 Spotify 收藏、曲目或正式 LINE 推播。</p>
+</section></div>
+<footer><span>私人教練 2.0　／　隨版本更新的進度快照</span><span>無外部資源　·　不含健康數值與登入資料</span></footer>
+</main>
+<script>
+const choices = document.querySelectorAll('[data-filter]')
+const items = document.querySelectorAll('[data-state]')
+for(const choice of choices){
+ choice.addEventListener('click',()=>{
+  const key=choice.dataset.filter
+  let n=0
+  for(const other of choices) other.setAttribute('aria-pressed',String(other===choice))
+  for(const entry of items){
+   entry.hidden=key!=='all'&&entry.dataset.state!==key
+   if(!entry.hidden)n++
+  }
+  document.getElementById('results').textContent='顯示 '+n+' / '+items.length+' 項，依優先級排列'
+ })
+}
+</script>
+</body></html>
