@@ -40,6 +40,8 @@ button:hover{border-color:var(--done)}
 .box{padding:8px 24px}
 .strip{gap:5px;padding:15px 0 10px}
 .strip i{background:var(--work);height:7px;border-radius:5px;flex:1}
+.strip i:last-child{background:#a7afad}
+[data-state="paused"] .state{color:#48514f;background:#edf0ef}
 .strip i:nth-child(-n+2){background:var(--done)}
 .strip i:nth-child(n+3):nth-child(-n+5){background:var(--test)}
 .count{justify-content:space-between;color:var(--gray);font-size:13px;margin-bottom:14px}
@@ -75,7 +77,7 @@ main{padding:20px 15px 32px}header{margin-bottom:18px}.identity{font-size:16px;g
 .hero{padding:24px 21px;border-radius:21px}.track{opacity:.27;width:340px;right:-145px}
 .hero p{max-width:none;font-size:14px}.metrics{gap:8px;margin-top:18px;padding-top:18px}.metrics div{display:block}
 .metrics div+div{padding-left:12px}.metrics b{font-size:26px;display:block}.metrics span{font-size:12px}
-.bar{margin:27px 0 12px;gap:12px}.tabs{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}button{padding:10px 0;font-size:13px}
+.bar{margin:27px 0 12px;gap:12px}.tabs{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}button{padding:10px 0;font-size:13px}
 .box{padding:4px 15px}.count{font-size:12px}.count span+span{display:none}
 summary{gap:8px;display:grid;grid-template-columns:25px 1fr auto 16px;padding:16px 0}
 .desc{display:contents}.desc b{font-size:15px}.desc span{grid-area:2/2/3/5;margin:0;font-size:13px}
@@ -106,20 +108,21 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <rect x="103" y="102" width="231" height="82" rx="41"/>
 </g><path d="M149 57h117a86 86 0 0 1 86 86" stroke="#c9fc7b" stroke-width="3" stroke-linecap="round"/><circle cx="352" cy="143" r="7" fill="#c9fc7b"/><circle cx="352" cy="143" r="13" stroke="#c9fc7b" opacity=".5"/>
 </svg>
-<div class="mono">跑姿分析　/　家用版 <span class="tag">待實測</span></div>
-<h1>從運動日誌比較跑姿</h1>
-<p>選擇同類跑步的歷次影片，查看步頻與角度變化。影片在瀏覽器處理，觀察摘要留在家用電腦。</p>
+<div class="mono">Spotify　/　家用版 <span class="tag">開發中</span></div>
+<h1>讓不同跑法有自己的選曲</h1>
+<p>可以在間歇跑保留一首歌，也可以在恢復跑暫停推薦同一首歌。每週換歌建議會參考歌單聽感，優先避開近兩週已儲存的候選曲。</p>
 <div class="metrics">
 <div><b>6 / 6</b><span>跑法已配對</span></div>
 <div><b>5</b><span>張換歌預覽</span></div>
-<div><b>275</b><span>項離線測試通過</span></div>
+<div><b>278</b><span>項離線測試通過</span></div>
 </div></section>
 <div class="bar"><h2>開發清單</h2>
 <div class="tabs" role="group" aria-label="依狀態篩選">
 <button type="button" data-filter="all" aria-pressed="true">全部 8</button>
 <button type="button" data-filter="done" aria-pressed="false">已完成 2</button>
 <button type="button" data-filter="test" aria-pressed="false">待實測 3</button>
-<button type="button" data-filter="work" aria-pressed="false">開發中 3</button>
+<button type="button" data-filter="work" aria-pressed="false">開發中 2</button>
+<button type="button" data-filter="paused" aria-pressed="false">已暫停 1</button>
 </div></div>
 <section class="box" aria-label="開發優先順序">
 <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -138,24 +141,24 @@ body{background:white;print-color-adjust:exact}main{padding:0}.tabs,summary:afte
 <p>依日期和可辨識的訓練類型配對。休息日不主動推薦跑步歌單。資料來自既有報告，手錶臨時改課後，仍要確認報告是否已更新。</p></details>
 <details data-state="work">
 <summary><span class="mono">P1</span><span class="desc"><b>固定歌單與每週換歌</b><span>五種訓練可逐首勾選並儲存換歌提案。比賽保留原曲序。</span></span><span class="state">開發中</span></summary>
-<p>家用版每週提出約四分之一的換歌建議。可儲存、重新開啟或清空本機提案，原曲序變動後須重新選擇。仍需補上套用前重讀曲序、本人確認與寫入後核對。</p></details>
+<p>家用版依歌單聽感建議每週替換約 20% 到 30%，比賽歌單維持原曲序。可儲存、重新開啟或清空本機提案，原曲序變動後須重新選擇。仍需補上套用前重讀曲序、本人確認與寫入後核對。</p></details>
 <details data-state="test">
 <summary><span class="mono">P2</span><span class="desc"><b>跑姿分析連結運動紀錄</b><span>家用日誌可關聯影片、切換歷次跑步及比較共同指標。</span></span><span class="state">待實測</span></summary>
 <p>已用模擬資料驗證活動時間、視角、運動類型與帳戶隔離。待用兩次實際跑步的同視角影片驗證。手機網站不會同步影片。</p></details>
 <details data-state="work">
-<summary><span class="mono">P2</span><span class="desc"><b>跑鞋里程與輪替建議</b><span>可按跑法設定常用鞋，已有活動選鞋與進度查詢。</span></span><span class="state">開發中</span></summary>
-<p>家用版已統計單一鞋款的跑步里程，待整合同類訓練表現與輪替建議。現有 LINE 選鞋流程保留，這次沒有送出任何訊息。</p></details>
-<details data-state="work">
-<summary><span class="mono">P3</span><span class="desc"><b>個人化音樂偏好</b><span>手機聽感可調整歌單排序，家用版可記錄單曲偏好。</span></span><span class="state">開發中</span></summary>
-<p>可手動傳回相符歌單的聽感。仍需整合跨週偏好、重複曲目與不同跑法的推薦成效。</p></details>
+<summary><span class="mono">P3</span><span class="desc"><b>個人化音樂偏好</b><span>原歌單與推薦曲均可評分，單一跑法的偏好優先。</span></span><span class="state">開發中</span></summary>
+<p>暫時聽膩會停推 14 天。手機聽感需手動傳回家用版。目前只依主動回饋與已儲存的提案調整，沒有讀取播放歷史。</p></details>
+<details data-state="paused">
+<summary><span class="mono">P2</span><span class="desc"><b>跑鞋智慧管理</b><span>保留里程統計、手動選鞋與裝備紀錄。</span></span><span class="state">已暫停</span></summary>
+<p>暫停自動配鞋、輪替建議及換鞋提醒。</p></details>
 </section>
 <div class="lower">
-<section class="card"><h2>家用版　·　跑姿驗收</h2><ol><li>以相同視角、固定機位及原速分析兩次同類跑步，分別儲存觀察。</li><li>從運動日誌選對日期，將觀察關聯到對應的活動。</li><li>開啟較新的活動，展開歷次影片比較，核對前次、本次和差值。Garmin 全程步頻另列。</li></ol><details style="margin-top:16px"><summary>iPhone 歌單驗收</summary>
+<section class="card"><h2>家用版　·　音樂驗收</h2><ol><li>進入 Spotify，在「今天聽什麼」選擇訓練模式。</li><li>展開「調整單曲推薦」，選一首原歌單或推薦歌曲，設定單一跑法或所有跑法的偏好。</li><li>回到「六種跑法與本週提案」檢查結果。儲存提案不會變更 Spotify。</li></ol><details style="margin-top:16px"><summary>家用跑姿驗收</summary><ol><li>以相同視角、固定機位及原速分析兩次同類跑步，分別儲存觀察。</li><li>從運動日誌選對日期，將觀察關聯到對應的活動。</li><li>開啟較新的活動，展開歷次影片比較，核對前次、本次和差值。Garmin 全程步頻另列。</li></ol></details><details style="margin-top:16px"><summary>iPhone 歌單驗收</summary>
 <ol><li>在主畫面開啟私人教練，前往「我的 → Spotify → 匯入或更換歌單」，貼入整組連結。</li>
 <li>按「儲存捷徑」，預覽後確認。若要套用新配對，選「更新跑法，保留手機聽感」。只補空位會保留原本的配對。重開後應看到 <b>6 / 6</b>。</li>
 <li>到「今天」切換跑法，確認 Spotify 開啟相符的歌單。再測試「換一張」與聽感排序。</li></ol></details></section>
 <section class="card"><h2>驗證與發布</h2>
-<div class="release"><b>193 / 193<small>Python</small></b><b>82 / 82<small>JavaScript</small></b></div>
+<div class="release"><b>196 / 196<small>Python</small></b><b>82 / 82<small>JavaScript</small></b></div>
 <p><b>手機網站</b>　已改為六種訓練模式。測試涵蓋新功能與既有功能，未包含本人 iPhone 實測。</p>
 <p><b>家用版</b>　程式與資料保留在家用電腦。沿用現有歌單，未改動 Spotify 收藏、曲目或正式 LINE 推播。</p>
 </section></div>
